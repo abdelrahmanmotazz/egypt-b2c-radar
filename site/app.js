@@ -2,14 +2,16 @@
 // Everything on screen comes from events.json. Scraped text only ever goes in as text nodes.
 
 const $ = (s, root = document) => root.querySelector(s);
-const VIEWS = { cards: 'Cards', table: 'Table', clash: 'Clashes', calendar: 'Calendar', leads: 'Leads' };
+const VIEWS = { cards: 'Cards', map: 'Map', table: 'Table', clash: 'Clashes', calendar: 'Calendar', leads: 'Leads' };
 const THEMES = { night: 'Night', oled: 'OLED black', day: 'Daylight' };
 const SORTS = { score: 'Highest score', date: 'Soonest first', title: 'Title A to Z', city: 'City A to Z' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const NO_CITY = 'City not stated';
 const ONLY = { new: 'New this week', moved: 'Changed this week', pitch: 'Ready to pitch', star: 'Shortlist' };
+const SCALES = { week: 'Week', month: '30 days', all: '6 months' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const mouse = matchMedia('(hover: hover) and (pointer: fine)');
 
 let radar, byKey, today, clashes, launch;
 let state = {};
@@ -17,7 +19,8 @@ let calMonth, calDay;
 let onlyClashes = false;
 let opener;
 let spots = [];
-let dome = null;
+let shownNow = [];
+let stage = null, globe = null, waiting = [];
 
 /* ---------- small helpers ---------- */
 
@@ -69,7 +72,9 @@ const fold = (s) => (s || '').normalize('NFKD').toLowerCase()
 
 function toast(text, ms = 2600) {
   const t = $('#toast');
-  t.textContent = text;
+  t.classList.remove('on');
+  void t.offsetWidth; // restarts the entrance when one message follows another
+  t.replaceChildren(h('i', { 'aria-hidden': 'true' }), h('span', { dir: 'auto' }, text));
   t.classList.add('on');
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.remove('on'), ms);
@@ -164,6 +169,7 @@ async function load() {
     e.to = Math.max(dayOf(e.end) ?? e.from, e.from);
     if (e.from === null) e.to = null;
     e.tier = e.is_flagship ? 'flag' : e.priority.toLowerCase();
+    e.zone = zoneOf(e.city);
     e.text = fold([e.title, e.venue, e.city, e.organizer.name, e.category, e.description].join(' '));
     byKey.set(e.key, e);
   }
@@ -174,9 +180,11 @@ async function load() {
   buildNext();
   buildNav();
   buildKpis();
+  buildLegend();
   buildScope();
   buildFilters();
   buildHorizon();
+  buildHealth();
   const updated = radar.generated_at;
   const bad = radar.sources.filter(isSick).length;
   put($('#fresh'), [h('span', null, 'Updated '), `${dayOf(updated) === today ? '' : shortDay(dayOf(updated)).replace(' ', '\u00a0') + ', '}${clock(updated)}`]);
@@ -188,7 +196,7 @@ async function load() {
   document.body.classList.add('ready');
   const mine = radar.events.filter((e) => e.changed && stars().has(e.id));
   if (mine.length) toast(mine.length === 1 ? `On your shortlist, changed: ${mine[0].title}` : `${mine.length} events on your shortlist changed.`, 8000);
-  scheduleDome();
+  if (stage) mountFixed(); else (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(startStage, { timeout: 1500 });
 }
 
 function findClashes(events) {
@@ -204,7 +212,7 @@ function findClashes(events) {
 
 /* ---------- URL is the state ---------- */
 
-const KEYS = ['view', 'q', 'city', 'cat', 'src', 'pri', 'flag', 'only', 'ids', 'when', 'sort'];
+const KEYS = ['view', 'q', 'city', 'zone', 'cat', 'src', 'pri', 'flag', 'only', 'ids', 'when', 'sort'];
 const DEFAULTS = { view: 'cards', sort: 'score' };
 
 function readUrl() {
@@ -214,6 +222,7 @@ function readUrl() {
   if (!VIEWS[state.view]) state.view = 'cards';
   if (!SORTS[state.sort]) state.sort = 'score';
   if (!ONLY[state.only]) state.only = '';
+  if (!ZONES[state.zone]) state.zone = '';
   const f = $('#filters').elements;
   for (const k of ['q', 'city', 'cat', 'src', 'pri', 'only', 'sort']) f[k].value = state[k];
   render();
@@ -247,16 +256,22 @@ const PICKS = {
 };
 const inWeek = (e) => e.from <= today + 6 && e.to >= today;
 
-function matches(e) {
+const onDay = (e, day) => e.from <= day && e.to >= day;
+function inTime(e) {
+  if (state.when === 'week') return inWeek(e);
+  return state.when.length === 10 ? onDay(e, dayOf(state.when)) : e.start.startsWith(state.when);
+}
+
+function matches(e, anywhere) {
   const words = fold(state.q).split(' ').filter(Boolean);
-  return (!state.city || (e.city || NO_CITY) === state.city)
+  return (anywhere === true || ((!state.city || (e.city || NO_CITY) === state.city) && (!state.zone || e.zone === state.zone)))
     && (!state.cat || e.category === state.cat)
     && (!state.src || e.sources.some((s) => s.name === state.src))
     && (!state.pri || e.priority === state.pri)
     && (!state.flag || e.is_flagship)
     && (!state.only || PICKS[state.only](e))
     && (!state.ids || state.ids.split('.').includes(e.id))
-    && (!state.when || (state.when === 'week' ? inWeek(e) : e.start.startsWith(state.when)))
+    && (!state.when || inTime(e))
     && words.every((w) => e.text.includes(w));
 }
 
@@ -269,13 +284,33 @@ const ORDER = {
 
 /* ---------- fixed parts of the page ---------- */
 
+let nextUp;
 function buildNext() {
   const ahead = (list) => list.filter((e) => !hasEnded(e)).sort(ORDER.date)[0];
-  const e = ahead(radar.events.filter((x) => x.is_flagship)) || ahead(radar.events);
+  const e = nextUp = ahead(radar.events.filter((x) => x.is_flagship)) || ahead(radar.events);
   if (!e) return;
-  $('#next').replaceChildren(h('button', { type: 'button', 'data-f': 'next-up', title: e.title, onclick: () => openEvent(e) },
-    `Next ${e.is_flagship ? 'flagship' : 'event'} ${until(e) === 'on now' ? 'is' : 'opens'} `, h('b', null, until(e)), h('span.sr', null, `: ${e.title}`)));
+  put($('#next'), [h('button', { type: 'button', 'data-f': 'next-up', onclick: () => openEvent(e) },
+    h('span', null, `Next ${e.is_flagship ? 'flagship' : 'event'}${until(e) === 'on now' ? ', on now' : ' opens in'}`), h('b', { dir: 'auto' }, e.title))]);
+  drawClock();
 }
+
+// Days, hours and minutes to the next flagship. Only digits that changed roll.
+function drawClock() {
+  const box = $('#clock');
+  const left = nextUp && nextUp.has_time ? Date.parse(nextUp.start) - Date.now() : nextUp ? (nextUp.from - today) * 864e5 : 0;
+  box.hidden = left <= 0;
+  if (box.hidden) return;
+  const min = Math.floor(left / 6e4);
+  const units = nextUp.has_time ? [[Math.floor(min / 1440), 'days'], [Math.floor(min / 60) % 24, 'hours'], [min % 60, 'min']] : [[Math.ceil(min / 1440), 'days']];
+  const say = units.map(([n, u]) => `${n} ${u}`).join(' ');
+  if (box.dataset.say === say) return;
+  const before = [...box.querySelectorAll('b i')].map((x) => x.textContent);
+  box.dataset.say = say;
+  let at = 0;
+  put(box, [h('span.sr', null, say), h('span', { 'aria-hidden': 'true' }, units.map(([n, u]) => h('span', null,
+    h('b', null, [...String(n).padStart(2, '0')].map((d) => h('i' + (before[at++] === d ? '' : '.roll'), null, d))), h('small', null, u))))]);
+}
+setInterval(() => { if (radar && !document.hidden) drawClock(); }, 5000);
 
 function buildNav() {
   $('#nav').replaceChildren(h('i', { 'aria-hidden': 'true' }), ...Object.entries(VIEWS).map(([id, label]) => h('button', {
@@ -286,17 +321,77 @@ function buildNav() {
 function buildKpis() {
   const ev = radar.events;
   const kpi = (id, label, n, hint, change, on) => h('button.kpi.' + id, {
-    type: 'button', title: hint, 'data-kpi': id, onclick: () => set(on() ? { pri: '', flag: '', when: '' } : change),
-  }, h('b', null, String(n)), h('span', null, label));
+    type: 'button', title: hint, 'aria-label': `${n} ${label}`, 'data-kpi': id, onclick: () => set(on() ? { pri: '', flag: '', when: '' } : change),
+  }, h('b', { 'data-n': n, '--w': `${String(n).length}ch` }, String(n)), h('span', null, label));
+  const counts = [['total', 'events', ev.length], ['high', 'high', ev.filter((e) => e.priority === 'High').length], ['flag', 'flagships', ev.filter((e) => e.is_flagship).length], ['week', 'this week', ev.filter(inWeek).length]];
+  const n = Object.fromEntries(counts.map(([id, , v]) => [id, v]));
   $('#kpis').replaceChildren(
-    kpi('total', 'events', ev.length, 'Show every event', { q: '', city: '', cat: '', src: '', pri: '', flag: '', only: '', ids: '', when: '' }, () => false),
-    kpi('high', 'high priority', ev.filter((e) => e.priority === 'High').length, 'Score 8.5 or more', { pri: 'High', flag: '', when: '' }, () => state.pri === 'High'),
-    kpi('flag', 'flagships', ev.filter((e) => e.is_flagship).length, 'Named on the flagship watchlist', { pri: '', flag: '1', when: '' }, () => state.flag === '1'),
-    kpi('week', 'this week', ev.filter(inWeek).length, `On between ${shortDay(today)} and ${shortDay(today + 6)}`, { pri: '', flag: '', when: 'week' }, () => state.when === 'week'),
+    kpi('total', 'events', n.total, 'Show every event', { q: '', city: '', zone: '', cat: '', src: '', pri: '', flag: '', only: '', ids: '', when: '' }, () => false),
+    kpi('high', 'high priority', n.high, 'Score 8.5 or more', { pri: 'High', flag: '', when: '' }, () => state.pri === 'High'),
+    kpi('flag', 'flagships', n.flag, 'Named on the flagship watchlist', { pri: '', flag: '1', when: '' }, () => state.flag === '1'),
+    kpi('week', 'this week', n.week, `On between ${shortDay(today)} and ${shortDay(today + 6)}`, { pri: '', flag: '', when: 'week' }, () => state.when === 'week'),
   );
+  // The same numbers take the place of the name once the overview has scrolled away.
+  put($('#mini'), counts.map(([id, label, v]) => h('span.' + id, null, h('b', null, String(v)), label)));
+  if (!calm.matches) countUp();
 }
 
+function countUp() {
+  const began = performance.now();
+  const all = [...document.querySelectorAll('#kpis b')];
+  const step = (now) => {
+    const t = Math.min((now - began) / 900, 1), k = 1 - (1 - t) ** 4;
+    for (const b of all) b.textContent = String(Math.round(b.dataset.n * k));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  step(began);
+}
+
+const cityDot = (zone) => h('i.dot.z-' + zone, { 'aria-hidden': 'true' });
+
+function buildLegend() {
+  $('#legend').replaceChildren(...Object.entries(ZONES).map(([id, [name]]) => [id, name, radar.events.filter((e) => e.zone === id).length]).filter(([, , n]) => n).map(([id, name, n]) => h('button', {
+    type: 'button', 'data-zone': id, title: `Show only ${name}`, onclick: () => set({ zone: state.zone === id ? '' : id, city: '' }),
+  }, cityDot(id), name, h('b', null, String(n)))));
+}
+
+const isoDay = (day) => new Date(day * 864e5).toISOString().slice(0, 10);
+
 function buildScope() {
+  const scale = SCALES[store.get('scale')] ? store.get('scale') : 'month';
+  $('#scale').replaceChildren(h('legend.sr', null, 'Time range'), ...Object.entries(SCALES).map(([id, label]) => h('label', null,
+    h('input', { type: 'radio', name: 'scale', value: id, checked: id === scale, onchange: () => { store.set('scale', id); buildScope(); render(); } }), h('span', null, label))));
+  spots = [];
+  const box = $('#scope');
+  box.className = 's-' + scale;
+  if (scale === 'all') drawMonths(box); else drawDays(box, scale === 'week' ? 7 : 30);
+  box.scrollLeft = 0;
+  if (!calm.matches && document.body.classList.contains('ready')) box.animate([{ opacity: 0, transform: 'scaleX(.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+}
+
+// One square per event on that day, strongest at the bottom.
+function drawDays(box, length) {
+  const days = Array.from({ length }, (_, i) => today + i).map((day) => [day, radar.events.filter((e) => onDay(e, day) && !hasEnded(e)).sort(ORDER.score)]);
+  const busiest = days.reduce((m, d) => (d[1].length > m[1].length ? d : m));
+  put($('#time-says'), busiest[1].length > 1 && [h('b', null, longDay(busiest[0])), ` is busiest, ${busiest[1].length} events`]);
+  box.replaceChildren(h('i.sweep', { 'aria-hidden': 'true' }), ...days.map(([day, list], nth) => {
+    const p = parts(day), when = isoDay(day);
+    return h('button.day' + (p.w === 6 || p.w === 0 ? '.off' : '') + (p.d === 1 ? '.first' : ''), {
+      type: 'button', 'data-when': when, 'aria-label': `${longDay(day)}, ${plural(list.length, 'event')}`, disabled: !list.length,
+      onclick: () => set({ when: state.when === when ? '' : when }),
+      onpointerenter: () => faceTime(when), onpointerleave: () => faceTime(state.when),
+    },
+    h('span.stack', { 'aria-hidden': 'true' }, list.slice(0, 14).map((e, i) => {
+      const el = h('i.u.z-' + e.zone + '.' + e.tier, { title: e.title, '--t': (nth / length + i * 0.012).toFixed(3) }, length === 7 && h('span', { dir: 'auto' }, e.title));
+      spots.push([el, [e]]);
+      return el;
+    })),
+    length === 7 && list.length > 4 && h('small.rest', { 'aria-hidden': 'true' }, `+${list.length - 4} more`),
+    h('span.label', { 'aria-hidden': 'true' }, h('small', null, length === 7 ? DAYS[p.w] : p.d === 1 || day === today ? MONTHS[p.m] : DAYS[p.w][0]), h('b', null, String(p.d))));
+  }));
+}
+
+function drawMonths(box) {
   const ev = radar.events;
   const first = ev.reduce((m, e) => (e.start < m ? e.start : m), ev[0].start).slice(0, 7);
   const last = ev.reduce((m, e) => (e.start > m ? e.start : m), ev[0].start).slice(0, 7);
@@ -307,22 +402,22 @@ function buildScope() {
     if (ym >= last) break;
     if (++m > 12) { m = 1; y++; }
   }
-  spots = [];
-  $('#scope').replaceChildren(h('i.sweep', { 'aria-hidden': 'true' }), h('small.mark', { 'aria-hidden': 'true' }, '8.5'), ...months.map((ym, nth) => {
+  put($('#time-says'), ['Dashed line: score ', h('b', null, '8.5')]);
+  box.replaceChildren(h('i.sweep', { 'aria-hidden': 'true' }), ...months.map((ym, nth) => {
     const own = ev.filter((e) => e.start.startsWith(ym));
     const marks = new Map();
     for (const e of own) {
-      const at = `${+e.start.slice(8, 10)}|${Math.round(e.score * 2) / 2}|${e.is_flagship}`;
+      const at = `${+e.start.slice(8, 10)}|${Math.round(e.score * 2) / 2}|${e.is_flagship ? 'flag' : e.zone}`;
       marks.set(at, [...(marks.get(at) || []), e]);
     }
     return h('button.month', {
       type: 'button', 'data-when': ym, 'aria-label': `${monthName(ym)}, ${plural(own.length, 'event')}`,
       onclick: () => set({ when: state.when === ym ? '' : ym }),
-      onpointerenter: () => faceMonth(ym), onpointerleave: () => faceMonth(state.when), onfocus: () => faceMonth(ym), onblur: () => faceMonth(state.when),
+      onpointerenter: () => faceTime(ym), onpointerleave: () => faceTime(state.when), onfocus: () => faceTime(ym), onblur: () => faceTime(state.when),
     },
     h('span.plot', { 'aria-hidden': 'true' }, [...marks].map(([at, events]) => {
       const [d, score] = at.split('|');
-      const el = h('i.' + events[0].tier, { '--x': (d - 0.5) / 31, '--y': score / 10, '--t': ((nth + d / 31) / months.length).toFixed(3) });
+      const el = h('i.z-' + events[0].zone + '.' + events[0].tier, { '--x': (d - 0.5) / 31, '--y': score / 10, '--t': ((nth + d / 31) / months.length).toFixed(3) });
       spots.push([el, events]);
       return el;
     })),
@@ -361,10 +456,20 @@ function buildHorizon() {
       h('span', { dir: 'auto' }, e.title))))));
 }
 
-/* ---------- the 3D dome: an accent, never a dependency ---------- */
+function buildHealth() {
+  const order = [...radar.sources].sort((a, b) => isSick(b) - isSick(a) || b.count - a.count);
+  const bad = order.filter(isSick).length;
+  if (!$('#sky').firstChild) $('#sky').append(...skyline());
+  put($('#health'), [
+    h('div', null, h('h2', null, bad ? `${plural(bad, 'source')} to look at` : 'All sources answered'),
+      h('p', null, `${plural(order.length, 'source')} read on ${shortDay(dayOf(radar.generated_at))} at ${clock(radar.generated_at)}, Cairo time.`),
+      h('div.acts', null, h('button.btn', { type: 'button', onclick: openPanel }, 'Source details'), h('button.btn', { type: 'button', onclick: openKeys }, 'Keyboard shortcuts', h('kbd', null, '?')))),
+    h('ul', null, order.map((s) => h('li' + (isSick(s) ? '.sick' : ''), null, h('i', { 'aria-hidden': 'true' }), h('span', null, s.name), h('b', null, String(s.count)), isSick(s) && h('small', null, hasDropped(s) && s.status !== 'Failed' ? 'Dropped' : 'Failed'))))]);
+}
 
-function domeBlocked() {
-  if (calm.matches) return 'your device asks for reduced motion';
+/* ---------- 3D: an accent, never a dependency ---------- */
+
+function flatBecause() {
   if (navigator.connection?.saveData) return 'data saver is on';
   if (navigator.deviceMemory < 4 || navigator.hardwareConcurrency < 4) return 'this device needs its power for the list';
   return '';
@@ -372,48 +477,49 @@ function domeBlocked() {
 
 // 210 days covers the six-month window, so a full turn never wraps July onto January.
 const azimuth = (day) => ((day - today) / 210) * Math.PI * 2;
-const faceMonth = (ym) => dome?.face(/^\d/.test(ym || '') ? azimuth(Math.max(dayOf(ym + '-15'), today)) : null);
+const faceTime = (when) => globe?.face(/^\d/.test(when || '') ? azimuth(Math.max(dayOf(when.length === 7 ? when + '-15' : when), today)) : null);
 
-function scheduleDome() {
-  const wanted = !domeBlocked() && store.get('dome') !== 'off';
-  $('#dome').hidden = !wanted;
-  $('#deck').classList.toggle('flat', !wanted);
-  if (!wanted || dome) return;
-  // Space is reserved above; the code itself waits until the page has nothing better to do.
-  (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(startDome, { timeout: 2500 });
+async function startStage() {
+  if (stage) return;
+  try {
+    const { mountStage } = await import('./scene.js');
+    stage = await mountStage({ flatOnly: Boolean(flatBecause()) || store.get('3d') === 'off', calm: calm.matches, onFlat: (why) => { if (why !== 'off') document.documentElement.classList.add('lite'); } });
+  } catch (e) { return; } // the page is complete without it
+  if (stage.stats.mode === 'flat') document.documentElement.classList.add('lite');
+  stage.add($('#field'), 'field');
+  document.body.classList.add('staged');
+  mountFixed();
+  for (const run of waiting.splice(0)) run();
 }
 
-async function startDome() {
-  const box = $('#dome');
-  const fail = () => {
-    dome = null;
-    box.hidden = true;
-    box.querySelector('canvas').replaceWith(h('canvas', { 'aria-hidden': 'true' })); // a stopped canvas paints white
-    $('#deck').classList.add('flat');
-  };
-  try {
-    const { mountDome } = await import('./dome.js');
-    if (box.hidden || dome) return;
-    const canvas = h('canvas', { 'aria-hidden': 'true' });
-    box.querySelector('canvas').replaceWith(canvas);
-    const look = { flag: [4, 20], high: [3, 15], medium: [2, 12], low: [1, 10] };
-    const first = parts(today);
-    const months = Array.from({ length: 7 }, (_, i) => azimuth(Date.UTC(first.y, first.m + i, 1) / 864e5)).filter((a) => a >= 0);
-    dome = mountDome(canvas, radar.events.map((e) => ({ az: azimuth(Math.max(e.from, today)), score: e.score, tone: look[e.tier][0], size: look[e.tier][1] })), months, fail);
-    if (!dome) { fail(); return; }
-    const paused = store.get('dome') === 'paused';
-    dome.pause(paused);
-    markPause(paused);
-    dome.show(radar.events.map(matches));
-    faceMonth(state.when);
-    box.classList.add('lit');
-  } catch (e) { fail(); }
+function mountFixed() {
+  globe?.remove();
+  const size = { flag: 17, high: 12, medium: 9, low: 7 };
+  const first = parts(today);
+  globe = stage.add($('#globe canvas'), 'ball', {
+    points: radar.events.map((e) => ({ az: azimuth(Math.max(e.from, today)), score: e.score, tier: e.tier, zone: e.zone, size: size[e.tier] })),
+    months: Array.from({ length: 7 }, (_, i) => azimuth(Date.UTC(first.y, first.m + i, 1) / 864e5)),
+  });
+  const paused = store.get('globe') === 'paused';
+  globe.pause(paused);
+  markPause(paused);
+  globe.show(radar.events.map((e) => matches(e)));
+  faceTime(state.when);
+}
+
+// Returns a canvas at once. The object appears in it as soon as the 3D code is in.
+function object(name, kind, data) {
+  const canvas = h('canvas.' + name, { 'aria-hidden': 'true' });
+  const mount = () => stage.add(canvas, kind, data);
+  if (stage) mount(); else waiting.push(() => canvas.isConnected && mount());
+  return canvas;
 }
 
 function markPause(paused) {
-  const b = $('#dome-pause');
+  const b = $('#globe-pause');
   b.setAttribute('aria-pressed', paused);
   b.title = paused ? 'Resume the radar' : 'Pause the radar';
+  b.setAttribute('aria-label', b.title);
   b.querySelector('use').setAttribute('href', paused ? '#i-play' : '#i-pause');
 }
 
@@ -431,37 +537,52 @@ function place(e) {
 
 function dateBlock(e) {
   const p = parts(e.from);
-  return h('span.date', null,
-    h('b', null, String(p.d).padStart(2, '0')),
-    h('span', null, ` ${MONTHS[p.m]} `),
-    h('small', null, DAYS[p.w]));
+  return h('span.date', null, h('b', null, String(p.d).padStart(2, '0')), h('span.mo', null, h('span', null, ` ${MONTHS[p.m]} `), h('small', null, DAYS[p.w])));
+}
+
+// The closer it is, the louder it gets.
+function countdown(e) {
+  const days = e.from - today;
+  const heat = hasEnded(e) ? 'ended' : days <= 3 ? 'now' : days <= 14 ? 'soon' : 'later';
+  return h('span.until.u-' + heat, null, until(e));
+}
+
+const scoreRing = (e) => h('span.score', { title: e.score_reasons.join('\n') }, ring(e.score), h('span.sr', null, 'Score '), h('b', null, e.score.toFixed(1)));
+
+const quick = (e, all) => h('div.quick', null,
+  all && h('button', { type: 'button', 'data-f': 'star-' + e.key, 'aria-pressed': stars().has(e.id), 'aria-label': `Shortlist ${e.title}`, title: 'Shortlist', onclick: (ev) => star(e, ev.currentTarget) }, icon('star')),
+  all && h('button', { type: 'button', 'aria-label': `Copy link to ${e.title}`, title: 'Copy link', onclick: () => copyLink(e) }, icon('link')),
+  isWeb(e.event_url) && h('a', { href: e.event_url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Official page for ${e.title}`, title: 'Official page' }, icon('open')));
+
+function copyLink(e) {
+  navigator.clipboard.writeText(location.origin + urlFor(DEFAULTS, e.key)).then(() => toast('Link copied'), () => toast('Copy was blocked. Open the event to copy its address.'));
 }
 
 function entry(e) {
-  return h('article.ev.' + e.tier + (hasEnded(e) ? '.ended' : ''), null,
-    dateBlock(e),
-    h('div.body', null,
-      h('h3', null, h('button', { type: 'button', dir: 'auto', 'data-f': 'ev-' + e.key, onclick: () => openEvent(e) }, e.title)),
-      h('p.meta', null, h('bdi', null, place(e))),
-      // The big date already says a single day, so only longer events repeat it.
-      h('p.meta', null, [e.from === e.to ? hours(e) || 'Time not stated' : whenLine(e), e.more_dates.length && `+${plural(e.more_dates.length, 'more date')}`, e.price_text, hasEnded(e) && 'Ended', e.is_last_seen && 'Last seen earlier'].filter(Boolean).join(' · '), newsMark(e), clashMark(e))),
-    e.is_flagship && h('p.facts', null,
-      h('span.until', null, until(e)),
-      e.footfall && h('span', null, h('b', null, e.footfall.number.toLocaleString('en')), ' attendance, per organizer'),
-      h('span', null, e.organizer.contacts.some(reaches) ? plural(e.organizer.contacts.filter(reaches).length, 'contact') : 'No contact stated')),
-    h('span.score', null, h('span.sr', null, 'Score '), e.score.toFixed(1)),
-    isWeb(e.event_url) && h('a.go', { href: e.event_url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Official page for ${e.title}`, title: 'Official page' }, icon('open')));
+  const big = e.tier === 'flag' || e.tier === 'high';
+  const time = [e.from === e.to ? hours(e) || 'Time not stated' : whenLine(e), e.more_dates.length && `+${plural(e.more_dates.length, 'more date')}`, e.price_text, hasEnded(e) && 'Ended', e.is_last_seen && 'Last seen earlier'].filter(Boolean).join(' · ');
+  const title = h('h3', null, h('button', { type: 'button', dir: 'auto', 'data-f': 'ev-' + e.key, onclick: () => openEvent(e) }, e.title));
+  return h(`article.ev.${e.tier}.z-${e.zone}${hasEnded(e) ? '.ended' : ''}`, { 'data-k': e.key, onpointerenter: big && mouse.matches ? () => globe?.face(azimuth(Math.max(e.from, today))) : null, onpointerleave: big && mouse.matches ? () => faceTime(state.when) : null },
+    h('div.poster', null, e.tier !== 'low' && poster(e), e.is_flagship && object('badge', 'badge', {}), dateBlock(e), big && countdown(e)),
+    h('div.body', null, title,
+      h('p.meta', null, cityDot(e.zone), h('bdi', null, place(e))),
+      h('p.meta', null, time, ' ', newsMark(e), clashMark(e)),
+      e.is_flagship && h('p.facts', null,
+        e.footfall && h('span', null, h('b', null, e.footfall.number.toLocaleString('en')), ' attendance, per organizer'),
+        h('span', null, e.organizer.contacts.some(reaches) ? [h('b', null, String(e.organizer.contacts.filter(reaches).length)), ` contact${e.organizer.contacts.filter(reaches).length === 1 ? '' : 's'} found`] : 'No contact stated')),
+      big && h('ul.why', { 'aria-label': 'Why this score' }, e.score_reasons.map((r) => h('li', null, r.replace(/^(.+): starts at ([\d.]+)$/, '$2 $1'))))),
+    scoreRing(e), quick(e, e.tier !== 'low'));
 }
 
 /* ---------- views ---------- */
 
 function render() {
   const focus = document.activeElement?.dataset?.f;
-  const shown = radar.events.filter(matches).sort(ORDER[state.sort]);
+  const shown = radar.events.filter((e) => matches(e)).sort(ORDER[state.sort]);
   const total = radar.events.length;
-  const active = ['q', 'city', 'cat', 'src', 'pri', 'flag', 'only', 'ids', 'when'].filter((k) => state[k]);
+  const active = ['q', 'city', 'zone', 'cat', 'src', 'pri', 'flag', 'only', 'ids', 'when'].filter((k) => state[k]);
 
-  const names = { q: `“${state.q}”`, when: state.when === 'week' ? 'This week' : /^\d{4}-\d{2}$/.test(state.when) ? monthName(state.when) : state.when, flag: 'Flagships', pri: `${state.pri} priority`,
+  const names = { q: `“${state.q}”`, when: state.when === 'week' ? 'This week' : /^\d{4}-\d{2}$/.test(state.when) ? monthName(state.when) : state.when && longDay(dayOf(state.when)), zone: state.zone && ZONES[state.zone][0], flag: 'Flagships', pri: `${state.pri} priority`,
     ids: 'Shared shortlist', only: state.only === 'pitch' ? 'Ready to pitch: 6.0 or more, in person, two weeks away or later, contact stated' : ONLY[state.only] };
   const chips = active.map((k) => [k, names[k] || state[k]]);
   const drop = (k) => () => { set({ [k]: '' }); $('#chips button')?.focus(); };
@@ -474,19 +595,21 @@ function render() {
     state.only === 'star' && saved.size > 0 && h('button.link', { type: 'button', onclick: (ev) => copy(location.origin + urlFor({ ids: [...saved].join('.') }), ev.currentTarget) }, 'Copy shortlist link'),
     state.only === 'star' && gone > 0 && [h('span', null, `${gone} no longer listed: ended, canceled or removed.`), h('button.link', { type: 'button', onclick: () => { keepStars(radar.events.filter((e) => saved.has(e.id)).map((e) => e.id)); render(); } }, 'Forget them')],
     state.ids && h('button.link', { type: 'button', onclick: () => { keepStars(new Set([...saved, ...shown.map((e) => e.id)])); buildFilters(); set({ ids: '', only: 'star' }); } }, 'Add these to my shortlist')]);
+  shownNow = shown;
   const keep = new Set(shown);
   for (const [el, events] of spots) {
     const n = events.filter((e) => keep.has(e)).length;
     el.style.setProperty('--n', n ? Math.sqrt(n).toFixed(2) : 0.6);
-    el.classList.toggle('off', !n);
+    el.classList.toggle('out', !n);
   }
-  dome?.show(radar.events.map((e) => keep.has(e)));
-  faceMonth(state.when);
+  globe?.show(radar.events.map((e) => keep.has(e)));
+  faceTime(state.when);
   $('#clear').hidden = !active.length;
   const inSheet = active.filter((k) => k !== 'q' && k !== 'when').length;
   $('#more-filters span').textContent = inSheet ? `Filters (${inSheet})` : 'Filters';
   for (const b of document.querySelectorAll('#nav button')) b.setAttribute('aria-current', b.dataset.view === state.view ? 'page' : 'false');
-  for (const b of document.querySelectorAll('.month')) b.setAttribute('aria-pressed', state.when === b.dataset.when);
+  for (const b of document.querySelectorAll('#scope [data-when]')) b.setAttribute('aria-pressed', state.when === b.dataset.when);
+  for (const b of document.querySelectorAll('#legend button')) b.setAttribute('aria-pressed', state.zone === b.dataset.zone);
   const pressed = { high: state.pri === 'High', flag: state.flag === '1', week: state.when === 'week' };
   for (const b of document.querySelectorAll('.kpi')) if (b.dataset.kpi in pressed) b.setAttribute('aria-pressed', pressed[b.dataset.kpi]);
 
@@ -496,9 +619,11 @@ function render() {
 
   const view = $('#view');
   view.className = 'v-' + state.view;
-  const draw = { cards: drawCards, table: drawTable, clash: drawClashes, calendar: drawCalendar, leads: drawLeads }[state.view];
+  document.body.dataset.view = state.view;
+  const draw = { cards: drawCards, map: drawMap, table: drawTable, clash: drawClashes, calendar: drawCalendar, leads: drawLeads }[state.view];
+  const before = placesOnScreen();
   view.replaceChildren(...(shown.length ? draw(shown) : [h('div.empty', null,
-    icon('dome'),
+    object('lost', 'ball', { yaw: 0.9 }),
     h('h2', null, 'Clear sky. Nothing matches ', chips.map(([, name], i) => [i ? ' + ' : '', h('bdi', null, name)]), '.'),
     h('p', null, state.only === 'star' && !saved.size ? 'Open an event and choose Shortlist to keep it here.' : 'Remove one filter and the radar picks up again.'),
     h('div.acts', null, chips.length > 1 && chips.map(([k, name]) => h('button.btn', { type: 'button', onclick: drop(k) }, 'Without ', h('bdi', null, name))),
@@ -506,10 +631,32 @@ function render() {
   placeMarker();
   if (!calm.matches && document.body.classList.contains('ready')) {
     const moved = render.view !== state.view;
-    view.animate([{ opacity: 0.3, transform: moved ? 'translateY(6px)' : 'none' }, { opacity: 1, transform: 'none' }], { duration: moved ? 240 : 160, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    if (moved) view.animate([{ opacity: 0.2, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASE });
+    else morph(before);
   }
   render.view = state.view;
   if (focus) document.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+}
+
+const EASE = 'cubic-bezier(.2, .8, .2, 1)';
+const onScreen = (box) => box.bottom > 0 && box.top < innerHeight;
+function placesOnScreen() {
+  const found = new Map();
+  if (calm.matches) return found;
+  for (const el of document.querySelectorAll('#view .ev')) { const box = el.getBoundingClientRect(); if (onScreen(box)) found.set(el.dataset.k, box); }
+  return found;
+}
+
+// A filter moves what stays and fades in what is new, so the eye keeps its place.
+function morph(before) {
+  const now = [...document.querySelectorAll('#view .ev')].map((el) => [el, el.getBoundingClientRect()]).filter(([, box]) => onScreen(box)).slice(0, 48);
+  now.forEach(([el, box], i) => {
+    const was = before.get(el.dataset.k);
+    if (was) {
+      const x = was.left - box.left, y = was.top - box.top;
+      if (x || y) el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 380, easing: EASE });
+    } else el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: Math.min(i * 18, 220), easing: EASE, fill: 'backwards' });
+  });
 }
 
 // One marker slides between tabs, so the eye can follow where it went.
@@ -518,7 +665,7 @@ function placeMarker() {
   $('#nav i').style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`;
 }
 
-const clearFilters = () => set({ q: '', city: '', cat: '', src: '', pri: '', flag: '', only: '', ids: '', when: '' });
+const clearFilters = () => set({ q: '', city: '', zone: '', cat: '', src: '', pri: '', flag: '', only: '', ids: '', when: '' });
 
 function drawCards(list) {
   // Neighbours of the same weight share a grid, so any sort order keeps its real sequence.
@@ -546,6 +693,62 @@ function drawCards(list) {
   return nodes;
 }
 
+/* ---------- map: one column per city, taller for more events ---------- */
+
+const mapBox = { canvas: null, labels: new Map(), api: null, delta: false };
+
+function placeLabels(list) {
+  const taken = [];
+  for (const el of mapBox.labels.values()) el.hidden = true;
+  for (const { name, x, y } of list.sort((a, b) => (b.name === state.city) - (a.name === state.city) || mapBox.counts[b.name].n - mapBox.counts[a.name].n)) {
+    const el = mapBox.labels.get(name);
+    if (!el) continue;
+    const wide = el.size || 90;
+    // Where two names would touch, the busier city keeps its label. The list beside the map has every city.
+    // Nor may a name stand on a busier city's column.
+    const hides = name !== state.city && list.some((o) => mapBox.counts[o.name].n > mapBox.counts[name].n && Math.abs(o.x - x) < wide / 2 + 8 && o.y > y - 44 && o.y < y + 4);
+    if (hides || x < wide / 2 || x > mapBox.canvas.clientWidth - wide / 2 || y < 44 || y > mapBox.canvas.clientHeight || taken.some(([tx, ty, tw]) => Math.abs(tx - x) < (tw + wide) / 2 + 4 && Math.abs(ty - y) < 40)) continue;
+    taken.push([x, y, wide]);
+    el.hidden = false;
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    if (!el.size) el.size = el.offsetWidth;
+  }
+}
+
+function drawMap(list) {
+  const pool = radar.events.filter((e) => matches(e, true));
+  const cities = new Map();
+  for (const e of pool) { const c = e.city || NO_CITY; cities.set(c, [...(cities.get(c) || []), e]); }
+  const rows = [...cities].map(([name, ev]) => ({ name, ev, n: ev.length, zone: ev[0].zone, flag: ev.some((e) => e.is_flagship), best: Math.max(...ev.map((e) => e.score)) })).sort((a, b) => b.n - a.n || b.best - a.best);
+  const most = rows[0].n;
+  const counts = Object.fromEntries(rows.map((r) => [r.name, { ...r, dim: Boolean((state.city && state.city !== r.name) || (state.zone && state.zone !== r.zone)) }]));
+  mapBox.counts = counts;
+  const pick = (name) => set({ city: state.city === name ? '' : name, zone: '' });
+  const labels = h('div.pins');
+  mapBox.labels = new Map(rows.filter((r) => r.name !== NO_CITY).map((r) => [r.name, h('button.pin', { type: 'button', hidden: true, 'data-f': 'pin-' + r.name, 'aria-pressed': state.city === r.name, 'aria-label': `${r.name}, ${plural(r.n, 'event')}`, onclick: () => pick(r.name) }, cityDot(r.zone), r.name, h('b', null, String(r.n)))]));
+  labels.append(...mapBox.labels.values());
+  mapBox.canvas ||= h('canvas', { 'aria-hidden': 'true' });
+  const aim = () => mapBox.api.focus(state.city, mapBox.delta || state.zone === 'delta');
+  const mount = () => {
+    if (!mapBox.canvas.isConnected) return;
+    if (!mapBox.canvas.view) mapBox.api = stage.add(mapBox.canvas, 'map', { counts, focus: state.city, delta: mapBox.delta, onPlace: placeLabels }); else mapBox.api.counts(mapBox.counts);
+    aim();
+  };
+  if (stage) queueMicrotask(mount); else waiting.push(mount);
+  const zoom = (on, label) => h('label', null, h('input', { type: 'radio', name: 'zoom', checked: mapBox.delta === on, onchange: () => { mapBox.delta = on; if (state.city) set({ city: '' }); else if (mapBox.api) aim(); } }), h('span', null, label));
+  const chosen = state.city || state.zone;
+  return [
+    h('div.map', null, mapBox.canvas, labels,
+      h('fieldset.seg', null, h('legend.sr', null, 'Map area'), zoom(false, 'All Egypt'), zoom(true, 'Cairo and Delta')),
+      h('p.map-note', null, 'Columns stand on the city, not the venue. An amber cap means a flagship.')),
+    h('section.places', { 'aria-label': chosen ? 'Events here' : 'Cities' }, chosen
+      ? [h('header', null, h('h2', null, state.city || ZONES[state.zone][0], h('span', null, String(list.length))), h('button.btn', { type: 'button', 'data-f': 'map-back', onclick: () => set({ city: '', zone: '' }) }, icon('prev'), 'All cities')), h('div.agenda', null, list.map(entry))]
+      : [h('header', null, h('h2', null, 'Cities', h('span', null, String(rows.filter((r) => r.name !== NO_CITY).length)))),
+        h('ol', null, rows.map((r) => h('li', null, h('button.z-' + r.zone, { type: 'button', 'data-f': 'city-' + r.name, '--s': r.n / most, onclick: () => pick(r.name) },
+          cityDot(r.zone), h('span', null, r.name, r.flag && h('em', null, 'flagship')), h('b', null, String(r.n)), h('small', null, `best ${r.best.toFixed(1)}`)))))]),
+  ];
+}
+
 function drawTable(list) {
   const sorter = (key, label) => h('th.c-' + key, { scope: 'col', 'aria-sort': state.sort === key ? (key === 'score' ? 'descending' : 'ascending') : null },
     h('button', { type: 'button', 'data-f': 'sort-' + key, onclick: () => set({ sort: key }) }, label));
@@ -553,11 +756,11 @@ function drawTable(list) {
     h('thead', null, h('tr', null, sorter('score', 'Score'), sorter('title', 'Event'), sorter('date', 'Date'), sorter('city', 'City'),
       h('th.c-type', { scope: 'col' }, 'Type'), h('th.c-price', { scope: 'col' }, 'Price'), h('th.c-src', { scope: 'col' }, 'Source'))),
     h('tbody', null, list.map((e) => h('tr.' + e.tier, null,
-      h('td.c-score', { '--s': e.score / 10 }, e.score.toFixed(1)),
+      h('td.c-score', null, scoreRing(e)),
       h('td.c-title', null, h('button', { type: 'button', dir: 'auto', 'data-f': 'ev-' + e.key, onclick: () => openEvent(e) }, e.title), clashMark(e),
-        h('span.sub', null, `${longDay(e.from)}, ${e.city || NO_CITY}`)),
+        h('span.sub', null, cityDot(e.zone), `${longDay(e.from)}, ${e.city || NO_CITY}`)),
       h('td.c-date', null, range(e.from, e.to), h('small', null, hours(e) || 'Not stated')),
-      h('td.c-city', null, e.city || 'Not stated'),
+      h('td.c-city', null, cityDot(e.zone), e.city || 'Not stated'),
       h('td.c-type', null, e.category),
       h('td.c-price', null, e.price_text || 'Not stated'),
       h('td.c-src', null, out(e.event_url, host(e.event_url)))))))];
@@ -589,14 +792,16 @@ function drawClashes(list) {
           const from = Math.max(e.from, w), to = Math.min(e.to, w + 6);
           return h('button.block' + (clashes.has(e) ? '.hit' : ''), {
             type: 'button', 'data-f': `ev-${e.key}-${w}`, '--from': from - w + 1, '--len': to - from + 1, onclick: () => openEvent(e),
-          }, h('small', null, h('span.day', null, `${range(e.from, e.to)}, `), e.city || NO_CITY, h('b', null, e.score.toFixed(1))), h('span', { dir: 'auto' }, e.title));
+          }, h('small', null, cityDot(e.zone), h('span.day-range', null, `${range(e.from, e.to)}, `), e.city || NO_CITY, h('b', null, e.score.toFixed(1))), h('span', { dir: 'auto' }, e.title));
         })))),
   ].flat().filter(Boolean);
 }
 
 function drawCalendar(list) {
   const firstYm = list.reduce((m, e) => (e.start < m ? e.start : m), list[0].start).slice(0, 7);
-  if (!calMonth || (state.when && state.when !== 'week')) calMonth = state.when && state.when !== 'week' ? state.when : firstYm;
+  const wanted = /^\d/.test(state.when) ? state.when : '';
+  if (!calMonth || wanted) calMonth = wanted.slice(0, 7) || firstYm;
+  if (wanted.length === 10) calDay = dayOf(wanted);
   const [y, m] = calMonth.split('-').map(Number);
   const first = Date.UTC(y, m - 1, 1) / 864e5;
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -632,7 +837,7 @@ function drawCalendar(list) {
           ev.slice(0, 2).map((e) => h('span.t.' + e.tier + (e.from < day ? '.on' : '') + (e.to > day ? '.more-days' : ''), { dir: 'auto' }, e.from < day && parts(day).w && i ? '\u00a0' : e.title)),
           ev.length > 2 && h('span.t.more', null, `+${ev.length - 2} more`));
         }))),
-    h('section.agenda', { 'aria-live': 'polite' },
+    h('section.agenda.day-list', { 'aria-live': 'polite' },
       h('h2', null, longDay(calDay)),
       agenda.length ? agenda.map(entry) : h('p.note', null, 'Free day. Nothing listed in this selection.')),
   ];
@@ -673,7 +878,7 @@ function drawLeads(list) {
       h('p', null, h('b', null, `${withContact} of ${rows.length}`), ' organizers have a contact published on their own or the event page. For the rest, use the searches.'),
       h('button.btn', { type: 'button', onclick: () => exportLeads(rows) }, 'Export leads CSV')),
     h('ul.leads', null, rows.map((r) => h('li', null,
-      h('span.score', null, h('span.sr', null, 'Best score '), r.best.toFixed(1)),
+      h('span.score.' + r.events.find((e) => e.score === r.best).tier, null, ring(r.best), h('span.sr', null, 'Best score '), h('b', null, r.best.toFixed(1))),
       h('div', null,
         h('h3', { dir: 'auto' }, r.name),
         h('p.meta', null, r.known ? '' : 'Organizer not stated', r.events.slice(0, 3).map((e) => h('button.link', { type: 'button', dir: 'auto', 'data-f': `lead-${e.key}`, onclick: () => openEvent(e) }, e.title)), r.events.length > 3 && `and ${r.events.length - 3} more`)),
@@ -734,10 +939,13 @@ function drawEvent(d, e) {
   const outreach = pitchForm(e);
   put(d, [
     h('header', null, h('p.meta', null, `${e.category}${counted ? '' : ', on Horizon'}`), closeButton(d)),
+    h('div.scene', null, e.city ? object('site', 'map', { quiet: true, near: 0.5, counts: { [e.city]: { n: radar.events.filter((x) => x.city === e.city).length || 1, zone: e.zone, flag: e.is_flagship } }, focus: e.city })
+      : object('site', 'ball', { points: e.from === null ? [] : [{ az: azimuth(e.from), score: e.score, tier: 'flag', zone: e.zone, size: 18 }], facing: e.from === null ? null : azimuth(e.from) })),
     h('div.top' + (e.is_flagship ? '.flag' : ''), null,
+      e.is_flagship && object('badge', 'badge', {}),
       h('h2', { id: 'drawer-title', dir: 'auto', tabindex: '-1', autofocus: true }, e.title),
-      h('p.big', null, e.from === null ? e.when_text || 'Date not announced' : `${e.from === e.to ? longDay(e.from) : range(e.from, e.to)} ${parts(e.from).y}`, counted && h('span.until', null, until(e))),
-      h('p', null, e.from === null ? '' : `${hours(e) || 'Time not stated'} · `, h('bdi', null, place(e)))),
+      h('p.big', null, e.from === null ? e.when_text || 'Date not announced' : `${e.from === e.to ? longDay(e.from) : range(e.from, e.to)} ${parts(e.from).y}`, counted && countdown(e)),
+      h('p', null, e.from === null ? '' : `${hours(e) || 'Time not stated'} · `, cityDot(e.zone), h('bdi', null, place(e)))),
     h('div.acts', null,
       isWeb(e.event_url) && h('a.btn.main', { href: e.event_url, target: '_blank', rel: 'noopener noreferrer' }, 'Official page', icon('open')),
       isWeb(e.registration_url) && h('a.btn', { href: e.registration_url, target: '_blank', rel: 'noopener noreferrer' }, 'Register'),
@@ -748,10 +956,9 @@ function drawEvent(d, e) {
       e.from !== null && !hasEnded(e) && h('button.btn', { type: 'button', title: 'Copies the pitch and opens Google Calendar with the contacts filled in', onclick: outreach.both }, 'Pitch and calendar')),
     own.length > 0 && h('section.clash-box', null, h('h3', null, icon('clash'), `Clashes in ${e.city}`),
       h('ul', null, own.map((o) => h('li', null, h('button.link', { type: 'button', dir: 'auto', onclick: () => openEvent(o) }, o.title), ` ${range(o.from, o.to)}`)))),
-    h('section', null, h('h3', null, 'Why ', h('span.score', null, e.score.toFixed(1))),
-      h('div.gauge', { '--s': e.score / 10, 'aria-hidden': 'true' }, h('i'), h('span', null, '8.5')),
+    h('section.reason', null, scoreRing(e), h('div', null, h('h3', null, 'Why this score'),
       h('ul.reasons', null, e.score_reasons.map((r) => h('li', null, r))),
-      h('p.action', null, e.action)),
+      h('p.action', null, e.action))),
     e.changed && h('section', null, h('h3', null, 'Changed'), h('ul', null, e.changed.what.map(([k, was, now]) => h('li', null,
       `${k[0].toUpperCase() + k.slice(1)} was `, h('bdi', null, k === 'date' ? longDay(dayOf(was)) : was), ', now ', h('b', null, h('bdi', null, k === 'date' ? longDay(dayOf(now)) : now)))),
     h('li', null, `Noticed ${shortDay(dayOf(e.changed.at))}`))),
@@ -781,8 +988,18 @@ function star(e, button) {
   const on = stars().has(e.id);
   button.setAttribute('aria-pressed', on);
   toast(on ? 'On your shortlist, in this browser' : ids.has(e.id) ? 'This browser does not allow saving' : 'Removed from your shortlist');
+  if (on && e.is_flagship) celebrate(button);
   buildFilters();
   readUrl();
+}
+
+// One amber ring of light, only when a flagship joins the shortlist.
+function celebrate(from) {
+  if (calm.matches) return;
+  const at = from.getBoundingClientRect();
+  const light = h('i.glory', { 'aria-hidden': 'true', '--x': `${at.left + at.width / 2}px`, '--y': `${at.top + at.height / 2}px` });
+  (from.closest('dialog') || document.body).append(light);
+  light.addEventListener('animationend', () => light.remove());
 }
 
 function pitchForm(e) {
@@ -910,8 +1127,9 @@ function openPanel() {
     h('section', null, h('h3', null, 'Theme'), h('fieldset.seg', null, h('legend.sr', null, 'Theme'),
       Object.entries(THEMES).map(([id, label]) => h('label', null,
         h('input', { type: 'radio', name: 'theme', value: id, checked: document.documentElement.dataset.theme === id, onchange: () => setTheme(id) }), h('span', null, label)))),
-      domeBlocked() ? h('p.meta', null, `The 3D radar is off because ${domeBlocked()}.`)
-        : h('label.check', null, h('input', { type: 'checkbox', id: 'dome-on', checked: store.get('dome') !== 'off', onchange: (ev) => { store.set('dome', ev.target.checked ? 'on' : 'off'); if (!ev.target.checked) dome?.stop('off'); scheduleDome(); } }), h('span', null, 'Show the 3D radar'))),
+      flatBecause() ? h('p.meta', null, `3D is drawn flat because ${flatBecause()}.`)
+        : h('label.check', null, h('input', { type: 'checkbox', checked: store.get('3d') !== 'off', onchange: (ev) => { store.set('3d', ev.target.checked ? 'on' : 'off'); if (ev.target.checked) location.reload(); else { stage?.goFlat('off'); document.documentElement.classList.add('lite'); } } }), h('span', null, '3D and moving light')),
+      h('label.check', null, h('input', { type: 'checkbox', checked: isDense(), onchange: toggleDensity }), h('span', null, 'Compact rows'))),
     h('section', null, h('h3', null, `Download all ${radar.events.length} events`), h('div.acts', null,
       h('a.btn', { href: 'events.xlsx', download: true }, 'Excel'), h('a.btn', { href: 'events.csv', download: true }, 'CSV'),
       h('button.btn', { type: 'button', onclick: () => exportLeads(leadRows(radar.events)) }, 'Leads CSV'))),
@@ -965,7 +1183,7 @@ async function follow(run, show) {
   for (const end = Date.now() + 6 * 6e4; Date.now() < end; await later(4000)) {
     const data = await fetch('events.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => null);
     // A later run may already have replaced this one. Run numbers only go up.
-    if (data && data.run && Number(data.run.id) >= run) { dome?.stop('reload'); await load(); return data; }
+    if (data && data.run && Number(data.run.id) >= run) { await load(); return data; }
   }
   throw new Error('The run finished, but the site has not updated yet. Reload in a few minutes.');
 }
@@ -1154,11 +1372,13 @@ function paletteResults(q) {
     ...Object.entries(ONLY).map(([id, l]) => [l, () => set({ only: id })]),
     ['Scrape now', scrapeNow],
     ['Add an event', () => openTeam()],
+    ['Compact or roomy rows', toggleDensity],
+    ['Keyboard shortcuts', openKeys],
     ['Clear filters', clearFilters],
   ].filter(([l]) => hit(fold(l))).map(([label, run]) => ({ label, run, side: 'Command' }));
   const events = [...radar.events, ...radar.horizon].filter((e) => hit(e.text)).sort(ORDER.score)
     .sort((a, b) => hit(fold(b.title)) - hit(fold(a.title)))
-    .map((e) => ({ label: e.title, run: () => openEvent(e), side: e.from === null ? e.when_text || '' : shortDay(e.from) }));
+    .map((e) => ({ label: e.title, zone: e.zone, run: () => openEvent(e), side: e.from === null ? e.when_text || '' : shortDay(e.from) }));
   const named = commands.filter((c) => words.length && fold(c.label).startsWith(words.join(' ')));
   return words.length ? [...named, ...events.slice(0, 7), ...commands.filter((c) => !named.includes(c))] : [...events.slice(0, 4), ...commands];
 }
@@ -1168,7 +1388,7 @@ function drawPalette() {
   pickAt = Math.min(pickAt, Math.max(options.length - 1, 0));
   $('#palette-list').replaceChildren(...(options.length ? options.map((o, i) => h('li', {
     role: 'option', id: 'opt-' + i, 'aria-selected': i === pickAt, onclick: () => choose(i),
-  }, h('span', { dir: 'auto' }, o.label), h('small', null, o.side))) : [h('li.none', null, 'Nothing by that name. Try a venue or a city.')]));
+  }, o.zone ? cityDot(o.zone) : icon('next'), h('span', { dir: 'auto' }, o.label), h('small', null, o.side))) : [h('li.none', null, 'Nothing by that name. Try a venue or a city.')]));
   $('#palette-q').setAttribute('aria-activedescendant', options.length ? 'opt-' + pickAt : '');
   $('#opt-' + pickAt)?.scrollIntoView({ block: 'nearest' });
 }
@@ -1200,13 +1420,13 @@ $('#more-filters').addEventListener('click', (ev) => {
   const open = $('#filters').classList.toggle('open');
   ev.currentTarget.setAttribute('aria-expanded', open);
 });
-$('#dome-pause').addEventListener('click', () => {
-  const paused = $('#dome-pause').getAttribute('aria-pressed') !== 'true';
-  store.set('dome', paused ? 'paused' : 'on');
-  dome?.pause(paused);
+$('#globe-pause').addEventListener('click', () => {
+  const paused = $('#globe-pause').getAttribute('aria-pressed') !== 'true';
+  store.set('globe', paused ? 'paused' : 'on');
+  globe?.pause(paused);
   markPause(paused);
 });
-calm.addEventListener('change', () => { if (calm.matches) dome?.stop('calm'); if (radar) scheduleDome(); });
+calm.addEventListener('change', () => stage?.setCalm(calm.matches));
 addEventListener('resize', () => { if (radar) placeMarker(); });
 document.fonts?.ready.then(() => { if (radar) placeMarker(); });
 $('#clear').addEventListener('click', clearFilters);
@@ -1220,6 +1440,120 @@ $('#palette-q').addEventListener('keydown', (ev) => {
   if (step && options.length) { ev.preventDefault(); pickAt = (pickAt + step + options.length) % options.length; drawPalette(); }
   if (ev.key === 'Enter') { ev.preventDefault(); choose(pickAt); }
 });
+
+/* ---------- keyboard, density, touch and pointer ---------- */
+
+const SHORTCUTS = [['J', 'Next event'], ['K', 'Previous event'], ['Enter', 'Open the event'], ['F', 'Go to filters'], ['/', 'Search'], ['1 to 6', 'Switch view'], ['D', 'Compact or roomy rows'], ['T', 'Next theme'], ['Ctrl K', 'Jump to an event or command'], ['?', 'This list'], ['Esc', 'Close']];
+function openKeys() {
+  const d = $('#keys');
+  $('#palette').close();
+  put(d, [h('header', null, h('h2', { id: 'keys-title', tabindex: '-1', autofocus: true }, 'Keyboard shortcuts'), closeButton(d)), h('dl', null, SHORTCUTS.map(([k, what]) => h('div', null, h('dt', null, h('kbd', null, k)), h('dd', null, what))))]);
+  if (!d.open) d.showModal();
+}
+
+const isDense = () => document.documentElement.dataset.density === 'compact';
+function setDensity(compact) {
+  document.documentElement.dataset.density = compact ? 'compact' : 'roomy';
+  const b = $('#density');
+  b.setAttribute('aria-pressed', compact);
+  b.querySelector('use').setAttribute('href', compact ? '#i-roomy' : '#i-dense');
+}
+function toggleDensity() {
+  const before = placesOnScreen();
+  setDensity(!isDense());
+  store.set('density', isDense() ? 'compact' : 'roomy');
+  morph(before);
+}
+setDensity(store.get('density') === 'compact');
+$('#density').addEventListener('click', toggleDensity);
+
+function walk(by) {
+  const drawer = $('#drawer');
+  if (drawer.open) {
+    const at = shownNow.indexOf(byKey.get(new URLSearchParams(location.search).get('e')));
+    const next = shownNow[at + by];
+    if (at >= 0 && next) openEvent(next);
+    return;
+  }
+  const all = [...document.querySelectorAll('#view [data-f^="ev-"]')];
+  if (!all.length) return;
+  const at = all.indexOf(document.activeElement);
+  const start = all.findIndex((b) => b.getBoundingClientRect().top > 130);
+  const next = at < 0 ? all[Math.max(start, 0)] : all[Math.min(Math.max(at + by, 0), all.length - 1)];
+  next.focus({ preventScroll: true });
+  (next.closest('.ev, tr, .block') || next).scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+}
+
+const ONE_KEY = {
+  j: () => walk(1), k: () => walk(-1), d: toggleDensity, '?': openKeys,
+  f: () => { if (innerWidth < 1024 && !$('#filters').classList.contains('open')) $('#more-filters').click(); $('#filters').elements.city.focus(); },
+  t: () => { const all = Object.keys(THEMES), next = all[(all.indexOf(document.documentElement.dataset.theme) + 1) % all.length]; setTheme(next); toast(`${THEMES[next]} theme`); },
+};
+addEventListener('keydown', (ev) => {
+  if (!radar || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest('input:not([type=checkbox], [type=radio]), textarea, select')) return;
+  const dialog = $('dialog[open]');
+  const key = ev.key.toLowerCase();
+  if (dialog && !(dialog.id === 'drawer' && (key === 'j' || key === 'k'))) return;
+  const view = Object.keys(VIEWS)[+ev.key - 1];
+  if (!ONE_KEY[key] && !view) return;
+  ev.preventDefault();
+  if (view) set({ view }, state.view !== view); else ONE_KEY[key]();
+});
+
+// A short tick under the finger on touch screens that support it.
+addEventListener('click', (ev) => { if (!mouse.matches && !calm.matches && ev.target.closest('button, label, .btn')) navigator.vibrate?.(8); });
+
+if (mouse.matches && !calm.matches) {
+  let pull = null, at = null;
+  const glow = $('#glow');
+  const move = () => {
+    const { x, y, target } = at;
+    at = null;
+    glow.style.transform = `translate(${x}px, ${y}px)`;
+    const b = target.closest?.('.btn.main, .tools .btn, #density, .quick > *');
+    if (pull && pull !== b) pull.style.translate = '';
+    pull = b || null;
+    if (b) { const r = b.getBoundingClientRect(); b.style.translate = `${Math.max(-4, Math.min(4, (x - r.left - r.width / 2) * 0.14)).toFixed(1)}px ${Math.max(-3, Math.min(3, (y - r.top - r.height / 2) * 0.2)).toFixed(1)}px`; }
+  };
+  addEventListener('pointermove', (ev) => { if (!at) requestAnimationFrame(move); at = { x: ev.clientX, y: ev.clientY, target: ev.target }; glow.classList.add('on'); }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => glow.classList.remove('on'));
+}
+
+// Turn the radar by hand.
+$('#globe').addEventListener('pointerdown', (ev) => {
+  if (!globe || ev.target.closest('button')) return;
+  const box = ev.currentTarget;
+  let x = ev.clientX;
+  const turn = (e) => { globe.drag((e.clientX - x) * 0.009); x = e.clientX; };
+  const end = () => { globe.drag(null); box.removeEventListener('pointermove', turn); };
+  box.setPointerCapture(ev.pointerId);
+  box.addEventListener('pointermove', turn);
+  box.addEventListener('pointerup', end, { once: true });
+  box.addEventListener('pointercancel', end, { once: true });
+});
+
+// On a phone the drawer follows the finger, and leaves if thrown far or fast enough.
+for (const d of document.querySelectorAll('.drawer')) {
+  d.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse' || !ev.target.closest('.drawer > header, .scene') || ev.target.closest('button')) return;
+    const from = ev.clientX, began = ev.timeStamp;
+    const follow = (e) => { d.style.translate = `${Math.max(0, e.clientX - from)}px`; };
+    const end = (e) => {
+      removeEventListener('pointermove', follow); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      const by = e.clientX - from;
+      d.style.translate = '';
+      if (e.type === 'pointerup' && (by > 130 || (by > 40 && by / (e.timeStamp - began) > 0.6))) d.close();
+      else if (by > 0) d.animate([{ translate: `${by}px` }, { translate: '0px' }], { duration: 260, easing: EASE });
+    };
+    addEventListener('pointermove', follow); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+}
+
+new IntersectionObserver(([x]) => document.body.classList.toggle('past', !x.isIntersecting && x.boundingClientRect.top < 0), { rootMargin: '-60px 0px 0px' }).observe($('#kpis'));
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+addEventListener('offline', () => toast('No connection. The last list stays here.', 5000));
+addEventListener('online', () => toast('Back online'));
+
 addEventListener('keydown', (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); openPalette(); }
   if (ev.key === '/' && !ev.ctrlKey && !ev.target.closest('input, textarea, select, dialog')) { ev.preventDefault(); $('#filters [name=q]').focus(); }
