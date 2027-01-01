@@ -167,6 +167,35 @@ def test_gdg_chapter_pages():
     assert sources.gdg_chapter(page("gdg_event")) == "GDG Alexandria"
 
 
+def test_stayhappening_opens_only_student_events(monkeypatch):
+    monkeypatch.setattr(sources, "known", lambda source: {})
+    def event(name, slug, country="EG"):
+        return {"@type": "Event", "name": name, "url": f"https://stayhappening.com/e/{slug}", "startDate": "2027-02-01T10:00:00+02:00",
+                "location": {"@type": "place", "name": "Hall", "address": {"addressLocality": "Cairo", "addressCountry": country}},
+                "organizer": [{"name": "Cairo University"}]}
+    html = lambda *events: f'<script type="application/ld+json">{json.dumps(events)}</script>'
+    fair = event("Cairo Career Fair", "fair")
+    pages = {f"https://stayhappening.com/{p}": html() for p in sources.STAYHAPPENING_PAGES}
+    with pytest.raises(RuntimeError):
+        sources.stayhappening(FakeWeb(pages))
+    pages["https://stayhappening.com/cairo"] = html(fair, event("Cairo Career Fair", "fair-again"), event("AI Agents Course", "course"), event("دورات اجازة نصف العام", "ar"),
+                                                    event("White Desert Safari", "tour"), event("Career Fair", "abroad", "US"))
+    pages["https://stayhappening.com/e/fair"] = pages["https://stayhappening.com/e/fair-again"] = html(fair)
+    events, drops = sources.stayhappening(FakeWeb(pages))  # a page it should not open would be a drop that "did not open"
+    assert [e["title"] for e in events] == ["Cairo Career Fair"]
+    assert [d[2] for d in drops] == ["not a student event, or a paid course"] * 3 + ["not in Egypt or not stated", "listed twice"]
+
+
+def test_same_words_in_another_order_are_one_event():
+    assert clean.similar("DevFest Alexandria 2026", "Alexandria DevFest 2026")
+    assert not clean.similar("DevFest Alexandria 2026", "DevFest Cairo 2026") and not clean.similar(None, None)
+
+
+def test_stayhappening_never_leads_a_merged_event():
+    out, merged = clean.merge(rows({"source": "StayHappening", "url": "https://a.test/1"}, {"source": "TicketsMarche"}))
+    assert merged == 1 and out[0]["sources"][0]["name"] == "TicketsMarche"
+
+
 def official(name, url):
     pages = {url: page(name)}
     for n in (94, 120, 122):

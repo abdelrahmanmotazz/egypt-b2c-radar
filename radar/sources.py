@@ -16,7 +16,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from bs4 import BeautifulSoup
 
-from . import clean
+from . import clean, score
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 SITE = DATA.parent / "site"
@@ -466,6 +466,37 @@ def luma(web):
     if calendars and len(failed) == len(calendars):
         raise failed[0]
     return open_events(web, "Luma", known("Luma") | found, drops, marks), drops
+
+
+STAYHAPPENING_PAGES = ("cairo", "cairo--education", "cairo--conferences", "alexandria-eg")
+STUDENT_TYPES = {"Career fair", "University conference", "Hackathon or youth summit", "Student activity", "Education or career summit"}
+COURSE = re.compile(r"(?<!\w)(courses?|certificates?|certification|diploma|program(me)?|كورس|دوره|دورات|برنامج|دبلومه)(?!\w)")
+
+
+def stayhappening(web):
+    """City lists that mix student events with tours, trade shows and paid courses. Only student events are opened."""
+    found, drops, marks, listed = {}, [], {}, 0
+    for _, page in read_all(web, [f"https://stayhappening.com/{p}" for p in STAYHAPPENING_PAGES]):
+        if isinstance(page, Exception):
+            raise page
+        for e in ld_events(soup_of(page[1])):
+            listed += 1
+            url = clean.canonical(str(e.get("url")))
+            raw = from_ld(e, url, "StayHappening")
+            reason = clean.reject(raw)
+            if not reason and (score.event_type(clean.row(raw)) not in STUDENT_TYPES or COURSE.search(clean.fold(raw["title"]))):
+                reason = "not a student event, or a paid course"
+            if reason:
+                drops.append(("StayHappening", e["name"], reason, url))
+            else:
+                found[url], marks[url] = e["name"], ld_mark(e)
+    if not listed:
+        raise RuntimeError("listing pages held no structured events; layout may have changed")
+    once = {}  # anyone can list an event there, so the same one appears under two links
+    for raw in open_events(web, "StayHappening", known("StayHappening") | found, drops, marks):
+        if once.setdefault((clean.squash(raw["title"]), str(raw["start"])[:10]), raw) is not raw:
+            drops.append(("StayHappening", raw["title"], "listed twice", raw["url"]))
+    return list(once.values()), drops
 
 
 def ticketsmarche(web):
@@ -1047,7 +1078,7 @@ def all_sources(web):
     watch = json.loads((DATA / "watchlist.json").read_text(encoding="utf-8"))
     jobs = {"Eventbrite": lambda: eventbrite(web), "Meetup": lambda: meetup(web),
             "TicketsMarche": lambda: ticketsmarche(web), "TEDx": lambda: tedx(web), "GDG": lambda: gdg(web),
-            "Luma": lambda: luma(web), "Instagram": instagram, "Added by team": manual}
+            "Luma": lambda: luma(web), "StayHappening": lambda: stayhappening(web), "Instagram": instagram, "Added by team": manual}
     for entry in watch:
         jobs["Official: " + entry["name"]] = lambda entry=entry: official(web, entry, by_hand())
     return jobs

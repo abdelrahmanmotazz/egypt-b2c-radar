@@ -53,6 +53,8 @@ def squash(s):
 
 
 def similar(a, b):
+    if fold(a) and sorted(fold(a).split()) == sorted(fold(b).split()):  # "DevFest Alexandria" / "Alexandria DevFest"
+        return True
     a, b = squash(a), squash(b)
     if not a or not b:
         return False
@@ -302,7 +304,7 @@ def row(raw):
     }
 
 
-RANK = {"Official": 0, "TEDx": 1, "GDG": 1, "Announcement": 1}  # whose link and title lead when sources are merged
+RANK = {"Official": 0, "TEDx": 1, "GDG": 1, "Announcement": 1, "StayHappening": 3}  # whose link and title lead when sources are merged
 
 
 def rank(r):
