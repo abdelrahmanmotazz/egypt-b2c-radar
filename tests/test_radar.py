@@ -495,6 +495,16 @@ def test_new_and_removed_are_counted_against_the_last_dataset(monkeypatch):
     assert len(old["events"]) + 2 - 1 == len(data["events"])
 
 
+def test_event_that_only_changed_its_link_is_not_new():
+    old = run.build([raw(source="Announcement: RiseUp Summit", url="https://tickets.x.test/", title="RiseUp Summit 2027", address=[None],
+                         flagship=True)], {}, [status("Official: RiseUp Summit", "Announcement")], [])[0]
+    old["events"][0]["first_seen"] = "2026-12-01T10:00+02:00"
+    data = run.build([raw(source="Official: RiseUp Summit", url="https://x.test/riseup", title="RiseUp Summit 2027", start="2027-02-01",
+                          address=[None], flagship=True)], old, [status("Official: RiseUp Summit")], [])[0]
+    assert (data["run"]["new_ids"], data["run"]["removed"], len(data["events"])) == ([], 0, 1)
+    assert data["events"][0]["first_seen"] == "2026-12-01T10:00+02:00" and digest.compose(data, "") is None
+
+
 def test_forced_failure_shows_as_failed(monkeypatch):
     monkeypatch.setenv("FAIL_SOURCE", "Meetup")
     _, statuses, _ = run.collect({"Meetup": lambda: ([raw()], []), "TEDx": lambda: ([raw()], [])})

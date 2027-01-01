@@ -58,6 +58,8 @@ def settle(rows, previous):
     for e in events:
         score.score(e)
         known = [first_seen[s["url"]] for s in e["sources"] if s["url"] in first_seen]
+        # Its page may have moved, for example from an announcement to the official site.
+        known = known or [old["first_seen"] for old in before if clean.same_event(e, old)]
         e["first_seen"] = min(known + [e["first_seen"]])
         if not known:
             new.append(e["id"])
