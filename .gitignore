@@ -1,0 +1,16 @@
+# secrets
+.env*
+*.pem
+*.key
+credentials*.json
+service-account*.json
+# local only: notes about the old project, tool settings
+SPEC.md
+STAGE4.md
+.claude/
+# copies of other sites' pages, used only by the tests on this PC
+tests/fixtures/
+.vercel/
+# generated
+__pycache__/
+.pytest_cache/

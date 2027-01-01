@@ -1,0 +1,95 @@
+name: Refresh
+run-name: ${{ inputs.mode || 'schedule' }}
+
+on:
+  schedule:
+    - cron: '17 4,16 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'scrape: read all sources. add: save one event. check: read all sources, publish nothing.'
+        type: choice
+        options: [scrape, add, check]
+        default: scrape
+      event:
+        description: 'add only: the event as JSON (the site fills this in)'
+        default: ''
+      fail_source:
+        description: 'Test only: a source to fail on purpose, for example Meetup'
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: refresh
+  queue: max
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.publish.outputs.sha }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # a queued run must build on what the run before it published
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+      - name: Install libraries
+        run: |
+          pip install --quiet --only-binary :all: -r requirements.txt
+      - name: Read sources
+        if: inputs.mode != 'add'
+        env:
+          FAIL_SOURCE: ${{ inputs.fail_source }}
+          CHECK_ONLY: ${{ inputs.mode == 'check' && '1' || '' }}
+        run: python -m radar.run
+      - name: Check the event
+        if: inputs.mode == 'add'
+        env:
+          EVENT: ${{ inputs.event }}
+        run: python -m radar.run add
+      - name: Publish
+        id: publish
+        if: inputs.mode != 'check'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config "http.https://github.com/.extraheader" "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git add site/events.json site/events.csv site/events.xlsx data/attempts.csv data/manual.json
+          git commit --quiet -m "Refresh events"
+          git push --quiet origin HEAD:main || { git pull --quiet --rebase origin main && git push --quiet origin HEAD:main; }
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # Its own job: the code that reads outside pages never shares a machine with the mailbox password,
+  # and "Re-run failed jobs" sends a failed email again without reading the sources again.
+  digest:
+    needs: refresh
+    if: needs.refresh.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Get the new dataset
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.refresh.outputs.sha }}
+          persist-credentials: false
+      - name: Email new events
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          DIGEST_TO: ${{ secrets.DIGEST_TO }}
+          SITE_URL: https://egypt-b2c-radar.vercel.app/
+        run: python -m radar.digest

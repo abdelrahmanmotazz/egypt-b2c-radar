@@ -1,0 +1,18 @@
+[
+  {"name": "Techne Summit", "url": "https://technesummit.com/", "flagship": true},
+  {"name": "RiseUp Summit", "url": "https://riseupsummit.com/", "flagship": true,
+   "alternates": ["https://www.riseupsummit.com/"],
+   "announcements": ["https://entarabi.com/en/2026/12/riseup-summit-targets-20000-participants-in-its-fifteenth-edition-april/",
+                     "https://eleqtisadenews.com/en/riseup-summit-announces-its-15th-edition-taking-place-on-april/"]},
+  {"name": "Egypt Career Summit", "url": "https://egyptcareersummit.com/", "flagship": true},
+  {"name": "EDU GATE", "url": "https://edugate-eg.com/", "flagship": true},
+  {"name": "AUC Employment Fair", "url": "https://careercenter.aucegypt.edu/employment-fair", "flagship": true},
+  {"name": "Ain Shams Career Expo", "url": "https://careerexpo.asu.edu.eg/", "flagship": true,
+   "aka": ["ASU Career Expo", "الملتقى التوظيفي"],
+   "alternates": ["https://www.asu.edu.eg/asucareercenter/events"]},
+  {"name": "Egypt Energy Show Young Professionals", "url": "https://www.egypes.com/features/young-professionals/"},
+  {"name": "PgDay Egypt", "url": "https://2027.pgegypt.org/"},
+  {"name": "Cairo Dreamin", "url": "https://www.cairodreamin.com/"},
+  {"name": "IEEE Egypt", "url": "https://ieee.org.eg/events/"},
+  {"name": "Enactus Egypt", "url": "https://enactusegypt.org/"}
+]
