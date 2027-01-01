@@ -578,6 +578,13 @@ def tedx_event(html, url):
     if not e:
         return None
     venue = e.get("venue") or {}
+    links = [x.get("url") for x in e.get("links") or []] + ["mailto:" + (e.get("rsvpEmail") or "")]
+    contacts = [{"type": c[0], "value": c[1], "found_at": url} for c in dict.fromkeys(map(contact, links)) if c]
+    # TED names who holds the license. The dataset keeps the link to that TED profile, not the person's name.
+    lead = next((o for o in e.get("organizers") or [] if o.get("roleName") == "Organizer"), None)
+    path = ((lead or {}).get("user") or {}).get("profilePath") or ""
+    if re.fullmatch(r"/profiles/\d+", path):
+        contacts.append({"type": "TED profile of the organizer", "value": "https://www.ted.com" + path, "found_at": url})
     return {
         "source": "TEDx", "url": url, "title": e["title"], "description": e.get("description"),
         # TED stores midnight when no hour was given; clean.when() treats local midnight as "no time".
@@ -586,7 +593,7 @@ def tedx_event(html, url):
         "address": [venue.get("city"), venue.get("countrySubdivisionName"), venue.get("address")],
         "is_online": False, "canceled": bool(e.get("isPrivate")),
         "organizer": e.get("groupName"), "organizer_url": None, "registration_url": None,
-        "price_text": None, "is_free": None, "kind": f"TEDx {e.get('licenseLabel') or ''}".strip(),
+        "price_text": None, "is_free": None, "contacts": contacts, "kind": f"TEDx {e.get('licenseLabel') or ''}".strip(),
     }
 
 
@@ -607,6 +614,8 @@ def gdg(web):
     events = open_events(web, "GDG", {url + "/": title for url, title in known("GDG").items()} | found, drops, marks)
     for e in events:  # the page credits Google as organizer; the chapter is in the page heading
         e["organizer"] = gdg_chapter(web.get(e["url"])[1]) or e["organizer"]
+        host = re.search(r"/events/details/google-(.+?)-presents-", e["url"])
+        e["organizer_url"] = next((c for c in chapters if host and c.rstrip("/").endswith("/" + host[1])), e["organizer_url"])
     return events, drops
 
 
@@ -811,19 +820,126 @@ def official_from_text(page, text, url, source):
     }]
 
 
+# ---------- contacts ----------
+
+PLATFORMS = re.compile(r"(^|\.)(eventbrite\.[a-z.]+|meetup\.com|luma\.com|lu\.ma|ted\.com|community\.dev|ticketsmarche\.com|facebook\.com|instagram\.com)$")
+PERSONAL = re.compile(r"@(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|aol|proton|protonmail)\.")
+ACCOUNT = re.compile(r"https?://(?:www\.|m\.|web\.)?(facebook|instagram)\.com/([\w.-]+)(?:/profilecard)?/?(?:[?#].*)?$")
+# Parts of Facebook and Instagram that are not an account, and the accounts in the footer of every platform page.
+NOT_ORGANIZERS = {"share", "sharer", "sharer.php", "events", "groups", "pages", "dialog", "login", "profile.php", "plugins", "tr", "watch",
+                  "hashtag", "story.php", "photo.php", "p", "reel", "reels", "stories", "explore", "eventbrite", "meetup", "ted", "tedx", "luma"}
+
+
+def contact(link):
+    """A link -> ("facebook", address) and so on, or None when it leads to nobody in particular."""
+    link = (link or "").strip()
+    if link.startswith("mailto:"):
+        mail = link[7:].split("?")[0].strip().lower()
+        good = re.fullmatch(r"[\w.+-]+@[\w-]+\.[\w.-]+", mail) and not PERSONAL.search(mail) and not PLATFORMS.search(mail.split("@")[1])
+        return ("email", mail) if good else None
+    if m := ACCOUNT.match(link):
+        return (m[1], f"https://www.{m[1]}.com/{m[2]}/") if m[2].lower() not in NOT_ORGANIZERS else None
+    m = re.match(r"https?://(?:wa\.me/|api\.whatsapp\.com/send/?\?phone=)\+?(\d{8,15})\b", link)
+    return ("whatsapp", f"https://wa.me/{m[1]}") if m else None
+
+
+COMMON = {"cairo", "egypt", "alexandria", "giza", "events", "event", "group", "groups", "community", "international", "club", "team", "institute"}
+
+
+def same_group(account, url):
+    """Is this account named after the group whose page this is? Group pages also link team members' private
+    accounts and friends' shops, and a wrong contact is worse than none."""
+    slug = urlsplit(url).path.strip("/").split("/")[-1].lower()
+    squash = lambda s: re.sub(r"[^a-z]", "", s.lower())
+    name, group = squash(account.rstrip("/").rsplit("/", 1)[-1]), squash(slug)
+    return len(group) > 3 and (group in name or len(name) > 5 and name in group and name not in COMMON) or any(
+        len(w) > 3 and w in name for w in set(re.findall(r"[a-z]+", slug)) - COMMON)
+
+
 def page_contacts(page, url):
-    """Contacts an official page links to. Personal mailboxes are left out: the dataset is public."""
+    """The first contact of each kind that a page links to. Personal mailboxes are left out, because the dataset
+    is public. A page on a platform gives only accounts named after the group."""
+    own = not PLATFORMS.search(urlsplit(url).hostname or "")
+    links = [a["href"] for a in page.find_all("a", href=True)]
+    if own:
+        links += ["mailto:" + m for m in re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]*\w", page_text(page))]
     out = {}
+    for c in filter(None, map(contact, links)):
+        if own or c[0] in ("facebook", "instagram") and same_group(c[1], url):
+            out.setdefault(*c)
+    return [{"type": t, "value": v, "found_at": url} for t, v in out.items()]
+
+
+def organizer_contacts(web, url):
+    """The first contact of each kind on an organizer's page, their own site and its contact page."""
+    first_of = {}
+    for c in _organizer_contacts(web, url):
+        first_of.setdefault(c["type"], c)
+    return list(first_of.values())
+
+
+def _organizer_contacts(web, url):
+    final, html = web.get(url, hours=CONTACT_HOURS)
+    page = soup_of(html)
+    found = page_contacts(page, final)
+    if PLATFORMS.search(urlsplit(final).hostname or ""):
+        site = re.search(r'"website"\s*:\s*"(https://(?:[\w-]+\.)+[a-z]{2,}(?:/[^"\\]*)?)"', html)  # a named public site, never an address inside a network
+        if not site or PLATFORMS.search(urlsplit(site[1]).hostname or ""):
+            return found
+        found.append({"type": "organizer page", "value": site[1], "found_at": final})
+        try:
+            final, html = web.get(site[1], hours=CONTACT_HOURS)
+        except (httpx.HTTPError, Blocked, ValueError):
+            return found
+        page = soup_of(html)
+        found += page_contacts(page, final)
     for a in page.find_all("a", href=True):
-        href = a["href"].strip()
-        if href.startswith("mailto:"):
-            mail = href[7:].split("?")[0].strip().lower()
-            if re.fullmatch(r"[\w.+-]+@[\w-]+\.[\w.-]+", mail) and not re.search(
-                    r"@(gmail|yahoo|hotmail|outlook|live|icloud)\.", mail):
-                out["email", mail] = 1
-        elif re.match(r"https?://(www\.)?(facebook|instagram)\.com/[\w.-]+/?$", href):
-            out[re.search(r"(facebook|instagram)\.com", href).group(1), href] = 1
-    return [{"type": t, "value": v, "found_at": url} for t, v in out]
+        link = urljoin(final, a["href"]).split("#")[0]
+        if urlsplit(link).hostname == urlsplit(final).hostname and link != final and re.search(
+                r"contact|تواصل|اتصل", f"{urlsplit(link).path} {a.get_text(' ')}", re.I):
+            try:
+                found += page_contacts(soup_of(web.get(link, hours=CONTACT_HOURS)[1]), link)
+            except (httpx.HTTPError, Blocked, ValueError):
+                pass  # what the first page gave still stands
+            break
+    return found
+
+
+CHANNELS = ("email", "whatsapp", "facebook", "instagram")
+CONTACT_HOURS = 6 * 24  # contacts change slowly, so these pages are read about once a week
+
+
+def find_contacts(web, events, previous=()):
+    """Adds to each event what its organizer publishes on their own pages, and what a person checked in
+    data/contacts.json. Only for events scoring 5 or more: nobody writes to the rest."""
+    checked = json.loads((DATA / "contacts.json").read_text(encoding="utf-8"))
+    before = {}
+    for e in previous:
+        for c in e["organizer"]["contacts"]:
+            before.setdefault(e["id"], []).append(c)
+    events = [e for e in events if e["score"] >= 5]
+    pages = {e["id"]: [c["value"] for c in e["organizer"]["contacts"] if c["type"] == "organizer page"] for e in events}
+
+    def read(url):
+        try:
+            return organizer_contacts(web, url)
+        except (httpx.HTTPError, Blocked, ValueError) as e:
+            return e
+
+    urls = list(dict.fromkeys(u for group in pages.values() for u in group))
+    got = dict(zip(urls, spread(read, urls)))
+    for e in events:
+        mine = e["organizer"]["contacts"]
+        new = list(checked.get(e["organizer"]["name"] or "", []))
+        for url in pages[e["id"]]:
+            # A page that did not open today does not take away what it gave last time.
+            new += before.get(e["id"], []) if isinstance(got[url], Exception) else got[url]
+        have = {(c["type"], c["value"].rstrip("/").lower()) for c in mine}
+        for c in new:
+            key = c["type"], c["value"].rstrip("/").lower()
+            if key not in have:
+                have.add(key)
+                mine.append(c)
 
 
 def social():

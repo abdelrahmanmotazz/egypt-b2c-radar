@@ -237,10 +237,12 @@ function set(change, push) {
 }
 
 const isNew = (e) => dayOf(e.first_seen) > launch && dayOf(e.first_seen) > today - 7;
+// A TED profile says who leads the event. It is not a way to write to them.
+const reaches = (c) => !c.type.startsWith('TED profile');
 const PICKS = {
   new: isNew,
   moved: (e) => Boolean(e.changed),
-  pitch: (e) => e.score >= 6 && !e.is_online && e.from - today >= 14 && e.organizer.contacts.length > 0,
+  pitch: (e) => e.score >= 6 && !e.is_online && e.from - today >= 14 && e.organizer.contacts.some(reaches),
   star: (e) => stars().has(e.id),
 };
 const inWeek = (e) => e.from <= today + 6 && e.to >= today;
@@ -446,7 +448,7 @@ function entry(e) {
     e.is_flagship && h('p.facts', null,
       h('span.until', null, until(e)),
       e.footfall && h('span', null, h('b', null, e.footfall.number.toLocaleString('en')), ' attendance, per organizer'),
-      h('span', null, e.organizer.contacts.length ? plural(e.organizer.contacts.length, 'contact') : 'No contact stated')),
+      h('span', null, e.organizer.contacts.some(reaches) ? plural(e.organizer.contacts.filter(reaches).length, 'contact') : 'No contact stated')),
     h('span.score', null, h('span.sr', null, 'Score '), e.score.toFixed(1)),
     isWeb(e.event_url) && h('a.go', { href: e.event_url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Official page for ${e.title}`, title: 'Official page' }, icon('open')));
 }
@@ -652,7 +654,7 @@ function leadRows(list) {
 }
 
 const isEmail = (v) => /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(v || '');
-const contactLink = (c) => (isEmail(c.value) ? h('a', { href: 'mailto:' + c.value }, c.value) : out(c.value, c.type === 'organizer page' ? `Page on ${host(c.value)}` : c.type[0].toUpperCase() + c.type.slice(1)));
+const contactLink = (c) => (isEmail(c.value) ? h('a', { href: 'mailto:' + c.value }, c.value) : out(c.value, c.type === 'organizer page' ? `Page on ${host(c.value)}` : c.type === 'whatsapp' ? 'WhatsApp' : c.type[0].toUpperCase() + c.type.slice(1)));
 
 function searches(name) {
   const q = encodeURIComponent(`"${name}"`);
@@ -665,7 +667,7 @@ function searches(name) {
 
 function drawLeads(list) {
   const rows = leadRows(list);
-  const withContact = rows.filter((r) => r.contacts.length).length;
+  const withContact = rows.filter((r) => r.contacts.some(reaches)).length;
   return [
     h('div.lead', null,
       h('p', null, h('b', null, `${withContact} of ${rows.length}`), ' organizers have a contact published on their own or the event page. For the rest, use the searches.'),
@@ -790,9 +792,11 @@ function pitchForm(e) {
     Object.entries(options).map(([v, l], i) => h('label', null, h('input', { type: 'radio', name, value: v, checked: i === 0 }), h('span', null, l))));
   const text = h('textarea', { rows: 13, 'aria-label': 'Pitch text', dir: 'auto' });
   const email = e.organizer.contacts.map((c) => c.value).find(isEmail);
+  const chat = e.organizer.contacts.find((c) => c.type === 'whatsapp' && /^https:\/\/wa\.me\/\d+$/.test(c.value));
   const result = h('div.result', { hidden: true }, text, h('div.acts', null,
     h('button.btn.main', { type: 'button', onclick: (ev) => copy(text.value, ev.currentTarget) }, 'Copy pitch'),
-    email && h('button.btn', { type: 'button', onclick: () => { location.href = `mailto:${email}?subject=${encodeURIComponent(e.title)}&body=${encodeURIComponent(text.value)}`; } }, 'Open in email')));
+    email && h('button.btn', { type: 'button', onclick: () => { location.href = `mailto:${email}?subject=${encodeURIComponent(e.title)}&body=${encodeURIComponent(text.value)}`; } }, 'Open in email'),
+    chat && h('button.btn', { type: 'button', onclick: () => open(`${chat.value}?text=${encodeURIComponent(text.value)}`, '_blank', 'noopener') }, 'Open in WhatsApp')));
   const form = h('form.pitch', {
     onsubmit: (ev) => {
       ev.preventDefault();

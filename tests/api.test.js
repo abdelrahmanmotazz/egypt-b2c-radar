@@ -90,12 +90,12 @@ async function call(body, method = 'POST') {
       document: { title: 'Page', querySelector: () => null, querySelectorAll: (s) => blocks.filter(([type]) => s.includes(type)).map(([, data]) => ({ textContent: JSON.stringify(data) })) } };
     return new Function(...Object.keys(page), `${source}; return radarClip('https://radar.test/')`)(...Object.values(page));
   };
-  const one = { '@type': 'Event', name: 'Fair', startDate: '2027-02-10' };
+  const one = { '@type': 'Event', name: 'Fair', startDate: '2027-02-10', organizer: [{ name: 'Org' }, { name: 'Org' }] };
   const fb = [['application/json', { id: '1234567890', name: 'On Facebook', start_timestamp: 1801900800 }]];
   assert.equal(clip('https://www.facebook.com/events/1234567890/', fb).title, 'On Facebook');
   assert.equal(clip('https://www.facebook.com/events/', []), null, 'a list of events is not one event');
   r = clip('https://x.test/e?id=4&utm_source=a#b', [['ld+json', one]]);
-  assert.deepEqual([r.title, r.start, r.url, r.found], ['Fair', '2027-02-10', 'https://x.test/e?id=4', 1]);
+  assert.deepEqual([r.title, r.start, r.url, r.found], ['Fair', '2027-02-10', 'https://x.test/e?id=4', 1]); assert.deepEqual(r.hosts, ['Org']);
   r = clip('https://x.test/list', [['ld+json', [one, { ...one, name: 'Other' }]]]);
   assert.deepEqual([r.start, r.found], [null, 2], 'never guesses which event on a list page');
   assert.equal(clip('https://www.instagram.com/p/abc/', []).title, null, 'a caption is not a title');

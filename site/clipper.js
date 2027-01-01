@@ -41,7 +41,7 @@ function radarClip(radarUrl) {
       place: short(at.name, 200), address: short(address, 300),
       is_online: /Online/.test(e.eventAttendanceMode || ''), is_canceled: /Cancel/.test(e.eventStatus || ''), registration_url: null,
       description: selected || short(e.description, 1500) || short(meta('og:description') || meta('description'), 1500),
-      hosts: [].concat(e.organizer || []).map((h) => short(h && h.name, 200)).filter(Boolean),
+      hosts: [...new Set([].concat(e.organizer || []).map((h) => short(h && h.name, 200)).filter(Boolean))],
       found: events.length,
     });
   }

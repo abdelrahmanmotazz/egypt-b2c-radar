@@ -308,16 +308,24 @@ def main():
     if sys.argv[1:] == ["add"]:
         return main_add(previous)
     saved_pages = sources.Saved(sources.PAGES)
-    jobs = sources.all_sources(sources.Web(saved=saved_pages))
+    web = sources.Web(saved=saved_pages)
+    jobs = sources.all_sources(web)
     if os.environ.get("FAIL_SOURCE") and os.environ["FAIL_SOURCE"] not in jobs:
         print("::error::FAIL_SOURCE must be one of:", ", ".join(jobs))
         return 1
     started = time.monotonic()
     raws, statuses, drops = collect(jobs)
-    saved_pages.write()
     print(f"Read in {time.monotonic() - started:.0f} s\n")
     attempts = [[cell(v) for v in (s["name"], *x.values())] for s in statuses for x in s["log"]]
     data, drops, merged = build(raws, previous, statuses, drops)
+    sources.LOG.rows, sources.LOG.meter, started = [], {}, time.monotonic()
+    sources.find_contacts(web, data["events"], previous.get("events", []))
+    attempts += [[cell(v) for v in ("Organizer contacts", *x.values())] for x in sources.LOG.rows]
+    saved_pages.write()
+    good = [e for e in data["events"] if e["score"] >= 6]
+    reach = sum(any(c["type"] in sources.CHANNELS for c in e["organizer"]["contacts"]) for e in good)
+    print(f"Contacts: {reach} of {len(good)} events at 6.0 or more have a direct one "
+          f"({len(sources.LOG.rows)} requests, {time.monotonic() - started:.0f} s)\n")
     for s in data["sources"]:
         cost = s.get("cost", {"seconds": 0, "kb": 0, "reused": 0})
         print(f"{s['status']:8} {s['count']:4} {cost['seconds']:6} s {s.get('attempts', {}).get('total', 0):4} requests "

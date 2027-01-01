@@ -852,3 +852,71 @@ def test_failing_source_shows_when_it_last_worked():
     good = run.build([raw()], {}, [{**status("Eventbrite"), "checked_at": "2027-01-01T10:00+02:00"}], [])[0]
     bad = run.build([], good, [{**status("Eventbrite", "Blocked"), "checked_at": "2027-01-01T19:00+02:00"}], [])[0]["sources"][0]
     assert (bad["last_ok"], bad["before"]) == ("2027-01-01T10:00+02:00", 1)
+
+
+# ---------- organizer contacts ----------
+
+def test_only_real_accounts_count_as_contacts():
+    assert sources.contact("https://m.facebook.com/CairoTMClub?ref=x") == ("facebook", "https://www.facebook.com/CairoTMClub/")
+    assert sources.contact("https://www.instagram.com/tedx.mnu/profilecard/?igsh=abc") == ("instagram", "https://www.instagram.com/tedx.mnu/")
+    assert sources.contact("https://wa.me/201000000000") == ("whatsapp", "https://wa.me/201000000000")
+    assert sources.contact("mailto:Info@Fair.org?subject=x") == ("email", "info@fair.org")
+    for link in ("https://www.facebook.com/Eventbrite", "https://www.facebook.com/sharer/sharer.php?u=x", "https://www.facebook.com/share/1A/",
+                 "https://www.instagram.com/p/abc/", "mailto:someone@gmail.com", "mailto:help@eventbrite.com", "mailto:",
+                 "https://chat.whatsapp.com/abc", "https://facebook.com.evil.test/x", "javascript:alert(1)", None):
+        assert sources.contact(link) is None, link
+
+
+def organizer_event(**more):
+    return {"id": "a", "score": 7, "organizer": {"name": "Org", "contacts": [
+        {"type": "organizer page", "value": "https://www.eventbrite.com/o/orgfair-1", "found_at": "https://x.test"}]}, **more}
+
+
+def test_contacts_come_from_the_organizers_own_pages():
+    web = FakeWeb({
+        "https://www.eventbrite.com/o/orgfair-1": '<a href="https://www.facebook.com/Eventbrite">f</a><a href="https://www.facebook.com/a.friends.shop">f</a><a href="https://www.facebook.com/orgfair">f</a>'
+                                              '<a href="https://wa.me/201000000000">w</a><script>{"website":"https://org.test/"}</script>',
+        "https://org.test/": '<a href="/contact-us">Contact</a><a href="https://wa.me/201111111111">w</a>',
+        "https://org.test/contact-us": "<p>Write to partners@org.test or someone@gmail.com</p>"})
+    e = organizer_event()
+    sources.find_contacts(web, [e])
+    assert [(c["type"], c["value"]) for c in e["organizer"]["contacts"][1:]] == [
+        ("facebook", "https://www.facebook.com/orgfair/"), ("organizer page", "https://org.test/"),
+        ("whatsapp", "https://wa.me/201111111111"), ("email", "partners@org.test")]
+    assert e["organizer"]["contacts"][-1]["found_at"] == "https://org.test/contact-us"
+
+
+def test_private_links_on_a_group_page_are_not_the_groups_contact():
+    hurghada = "https://gdg.community.dev/gdg-hurghada/"
+    assert not sources.same_group("https://www.instagram.com/creation.weddings/", hurghada)
+    assert not sources.same_group("https://www.facebook.com/bishababiha/", hurghada)
+    assert not sources.same_group("https://www.facebook.com/cairoweddings/", "https://www.meetup.com/cairo-board-games/")
+    for account, group in (("GDG.Alexandria", "gdg.community.dev/gdg-alexandria/"), ("CairoTMClub", "www.meetup.com/cairotmclub/"),
+                           ("worldviewedufairs", "www.eventbrite.co.uk/o/worldview-international-45635627793"),
+                           ("startupgateeg", "luma.com/startup-gate")):
+        assert sources.same_group(f"https://www.facebook.com/{account}/", "https://" + group), account
+
+
+def test_contacts_survive_a_page_that_did_not_open_and_skip_low_scores():
+    had = organizer_event()
+    had["organizer"]["contacts"].append({"type": "email", "value": "a@org.test", "found_at": "https://org.test/"})
+    e, low = organizer_event(), organizer_event(id="b", score=2)
+    sources.find_contacts(FakeWeb({}), [e, low], [had])
+    assert [c["type"] for c in e["organizer"]["contacts"]] == ["organizer page", "email"] and len(low["organizer"]["contacts"]) == 1
+
+
+def test_an_organizer_cannot_send_the_reader_into_a_private_network():
+    for site in ("http://localhost/", "https://192.168.1.1/", "https://router/"):
+        web = FakeWeb({"https://luma.com/org": '{"website":"%s"}' % site})
+        assert sources.organizer_contacts(web, "https://luma.com/org") == []
+
+
+def test_tedx_organizer_is_a_link_without_a_name():
+    raw = sources.tedx_event(page("tedx_event"), "https://www.ted.com/tedx/events/70167")
+    assert all(re.match("https://(www.ted.com/profiles/[0-9]+|www.facebook.com/|www.instagram.com/)", c["value"]) for c in raw["contacts"])
+
+
+def test_checked_contacts_are_complete():
+    rows = json.loads((sources.DATA / "contacts.json").read_text(encoding="utf-8"))
+    for c in (c for group in rows.values() for c in group):
+        assert c["found_at"].startswith("https://") and sources.contact(c["value"]) == (c["type"], c["value"])
