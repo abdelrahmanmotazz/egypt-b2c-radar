@@ -4,6 +4,7 @@ CHECK_ONLY=1 reads and reports but writes nothing. FAIL_SOURCE=<name> fails that
 """
 import copy
 import csv
+import hashlib
 import json
 import os
 import re
@@ -48,16 +49,22 @@ def collect(jobs):
             [d for _, _, drops in results for d in drops])
 
 
-def settle(rows, previous):
+def settle(rows, previous, horizon=()):
     """Rows -> (sorted events, number merged away, what changed since the previous dataset)."""
     before = previous.get("events", [])
     first_seen = {s["url"]: e["first_seen"] for e in before for s in e["sources"]}
     total = len(before)
     events, merged = clean.merge(rows)
+    # One official page can list several events, so there the title is part of the id.
+    page = lambda e: (e["sources"][0]["name"], e["event_url"])
+    pages = Counter(map(page, [*events, *horizon]))
+    for e in [*events, *horizon]:
+        if pages[page(e)] > 1:
+            e["id"] = hashlib.sha256(f"{e['event_url']} {e['title']}".encode()).hexdigest()[:12]
     new = []
     for e in events:
         score.score(e)
-        known = [first_seen[s["url"]] for s in e["sources"] if s["url"] in first_seen]
+        known = [first_seen[s["url"]] for s in e["sources"] if s["url"] in first_seen and pages[page(e)] == 1]
         # Its page may have moved, for example from an announcement to the official site.
         known = known or [old["first_seen"] for old in before if clean.same_event(e, old)]
         e["first_seen"] = min(known + [e["first_seen"]])
@@ -98,10 +105,11 @@ def build(raws, previous, statuses, drops):
         reason = clean.timing(old)[3]
         if reason is None:
             rows.append({**old, "is_last_seen": True})
-        elif old["is_flagship"] and reason in ("beyond 6 months", "no exact date") and old["id"] not in {h["id"] for h in horizon}:
+        elif old["is_flagship"] and reason in ("beyond 6 months", "no exact date") and (
+                old["event_url"], old["title"]) not in {(h["event_url"], h["title"]) for h in horizon}:
             horizon.append({**old, "is_last_seen": True})
 
-    events, merged, changes = settle(rows, previous)
+    events, merged, changes = settle(rows, previous, horizon)
     horizon.sort(key=lambda e: (e["start"] or "9999", e["title"]))
 
     counts = count_sources(events)

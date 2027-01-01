@@ -505,6 +505,32 @@ def test_event_that_only_changed_its_link_is_not_new():
     assert data["events"][0]["first_seen"] == "2026-12-01T10:00+02:00" and digest.compose(data, "") is None
 
 
+def summits(monkeypatch, today, old, state="OK"):
+    """Two summits on one official page, as Techne lists Cairo and Alexandria."""
+    monkeypatch.setattr(clean, "now", lambda: datetime.fromisoformat(today + "T09:00:00+02:00"))
+    one = lambda city, start: raw(source="Official: Techne Summit", url="https://x.test/2027", title=f"Techne Summit {city} 2027",
+                                  start=start, address=[city], organizer=None, flagship=True)
+    found = [one("Cairo", "2027-09-25"), one("Alexandria", "2027-10-02")] if state == "OK" else []
+    return run.build(found, old, [status("Official: Techne Summit", state)], [])[0]
+
+
+def test_two_events_on_one_page_stay_two_events(monkeypatch):
+    far = summits(monkeypatch, "2027-01-10", {})
+    ids = [e["id"] for e in far["horizon"]]
+    assert len(set(ids)) == 2
+    assert len(summits(monkeypatch, "2027-01-11", far, "Failed")["horizon"]) == 2
+    half = summits(monkeypatch, "2027-03-27", far)
+    both = summits(monkeypatch, "2027-04-02", half)
+    assert run.audit(both) == [] and sorted(e["id"] for e in both["events"]) == sorted(ids)
+    assert half["run"]["new_ids"] == ids[:1] and both["run"]["new_ids"] == ids[1:]  # each is announced once, on its own day
+    assert summits(monkeypatch, "2027-04-03", both)["run"]["new_ids"] == []
+
+
+def test_added_event_cannot_reuse_the_page_of_a_listed_one():
+    data, _ = run.add({**SENT, "url": "https://x.test/e/1"}, dataset(), [])
+    assert any("duplicate id" in p for p in run.audit(data))
+
+
 def test_forced_failure_shows_as_failed(monkeypatch):
     monkeypatch.setenv("FAIL_SOURCE", "Meetup")
     _, statuses, _ = run.collect({"Meetup": lambda: ([raw()], []), "TEDx": lambda: ([raw()], [])})
