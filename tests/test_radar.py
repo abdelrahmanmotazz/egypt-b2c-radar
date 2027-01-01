@@ -250,6 +250,24 @@ def test_repeating_meetup_is_one_row_with_more_dates():
     assert len(out) == 1 and out[0]["start"] == "2027-01-06" and out[0]["more_dates"] == ["2027-01-13", "2027-01-20"]
 
 
+def test_city_comes_from_the_title_when_the_address_names_none():
+    e = clean.row(raw(title="EDU GATE Cairo 20th Edition", address=[None, None, "Al Manara Conference Center"]))
+    assert e["city"] == "Cairo"
+    # The address always wins over the title.
+    assert clean.row(raw(title="2 Days from Cairo", address=["Farafra"]))["city"] == "New Valley"
+
+
+def test_a_road_named_after_alexandria_is_not_alexandria():
+    porto = "Km 105 Alexandria–Marsa Matrouh Road, El Alamein, Marsa Matrouh Governorate"
+    assert clean.city_of([porto, "Porto Marina - M Hotels"]) == "North Coast"
+    assert clean.city_of(["37 Sidi Metwally, Al Attarin, Alexandria Governorate"]) == "Alexandria"
+
+
+@pytest.mark.parametrize("venue", ["TBD", "tba", "To be announced"])
+def test_placeholder_venue_is_not_stated(venue):
+    assert clean.row(raw(venue=venue))["venue"] is None
+
+
 # ---------- scoring ----------
 
 @pytest.mark.parametrize("changes, kind, value", [
@@ -332,13 +350,25 @@ def test_temporary_server_error_is_retried():
     assert web.get("https://x.test/a")[1] == "fine"
 
 
-@pytest.mark.parametrize("robots, page_code", [("User-agent: *\nDisallow: /", 200), ("", 403), ("", 429)])
+@pytest.mark.parametrize("robots, page_code", [("User-agent: *\nDisallow: /", 200), ("", 403), ("", 405), ("", 429)])
 def test_a_site_that_says_no_is_not_asked_again(robots, page_code):
     seen = []
     web = server(lambda r: reply(text=robots) if r.url.path == "/robots.txt" else reply(page_code), seen)
     with pytest.raises(sources.Blocked):
         web.get("https://x.test/a")
     assert len([p for p, _ in seen if p == "/a"]) <= 1 and len({agent for _, agent in seen}) == 1
+
+
+@pytest.mark.parametrize("code, error, note", [
+    (503, None, "x.test: HTTP 503"), (None, "ConnectTimeout", "x.test: did not answer"), (None, "ConnectError", "x.test: could not connect")])
+def test_failure_note_is_readable(code, error, note):
+    """The site shows this to the team, so no Python error names and no help links."""
+    def answers(request):
+        if error:
+            raise getattr(sources.httpx, error)("timed out")
+        return reply(text="") if request.url.path == "/robots.txt" else reply(code)
+    _, (status,), _ = run.collect({"Meetup": lambda: server(answers).get("https://x.test/a")})
+    assert (status["status"], status["note"]) == ("Failed", note)
 
 
 def test_dead_host_is_tried_once_per_run():
@@ -373,7 +403,7 @@ def test_unreachable_site_falls_back_to_its_announcement():
     e, s = data["events"][0], data["sources"][0]
     assert (e["title"], e["start"][:10], e["end"], e["city"]) == ("RiseUp Summit 2027", "2027-04-08", "2027-04-10", None)
     assert e["proof"]["kind"] == "Announcement post" and e["proof"]["url"] == "https://tickets.r.test" and e["is_flagship"]
-    assert (s["status"], s["count"]) == ("Announcement", 1) and "ConnectTimeout" in s["note"]
+    assert (s["status"], s["count"]) == ("Announcement", 1) and "did not answer" in s["note"]
 
 
 def test_only_the_first_announcement_is_used():
@@ -384,7 +414,7 @@ def test_only_the_first_announcement_is_used():
 
 def test_no_announcement_means_failed_and_nothing_invented():
     data = outcome({}, RISEUP, [{**SEEN, "fallback_for": "Other"}])
-    assert data["events"] == [] and data["sources"][0]["status"] == "Failed" and "ConnectTimeout" in data["sources"][0]["note"]
+    assert data["events"] == [] and data["sources"][0]["status"] == "Failed" and "did not answer" in data["sources"][0]["note"]
 
 
 def test_announcement_of_a_past_edition_is_not_reused(monkeypatch):

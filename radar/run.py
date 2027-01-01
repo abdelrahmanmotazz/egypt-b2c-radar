@@ -40,7 +40,7 @@ def collect(jobs):
         except sources.Blocked as e:
             return [], {**status, "status": "Blocked", "note": str(e)}, []
         except Exception as e:  # any surprise in one site must show as a failed source, not kill the run
-            return [], {**status, "status": "Failed", "note": f"{type(e).__name__}: {e}"[:200]}, []
+            return [], {**status, "status": "Failed", "note": sources.told(e)[:200]}, []
         return events, status, drops
 
     with ThreadPoolExecutor(len(jobs)) as pool:  # each thread waits on a different site

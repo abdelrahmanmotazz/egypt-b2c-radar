@@ -21,7 +21,7 @@ AGENTS = ("event-reader/1.0", "Mozilla/5.0 (compatible; event-reader/1.0)")
 
 
 class Blocked(Exception):
-    """The site refuses automated reading (robots.txt, 401, 403, 429)."""
+    """The site refuses automated reading (robots.txt, 401, 403, 405, 429)."""
 
 
 # ---------- polite fetching ----------
@@ -84,7 +84,7 @@ class Web:
             if not r.is_redirect:
                 break
             url = urljoin(url, r.headers["location"])
-        if r.status_code in (401, 403, 429):
+        if r.status_code in (401, 403, 405, 429):  # 405 is how Eventbrite turns servers away
             raise Blocked(f"HTTP {r.status_code} from {urlsplit(url).hostname}")
         r.raise_for_status()
         self.cache[asked] = (url, r.text)
@@ -116,7 +116,7 @@ class Web:
     def _try(self, url, host, **options):
         """Three tries with growing waits, the last under our other name.
 
-        Only dropped connections and server errors are retried. A refusal (robots.txt, 401, 403, 429)
+        Only dropped connections and server errors are retried. A refusal (robots.txt, 401, 403, 405, 429)
         is an answer: it is never argued with under another name.
         """
         for wait, agent in ((0, host["agent"]), (3, host["agent"]), (8, next(a for a in AGENTS if a != host["agent"]))):
@@ -144,6 +144,16 @@ def why(e):
     """Reason for the drop log. Only a page that is really gone may take its event with it."""
     gone = isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (404, 410)
     return f"page is gone (HTTP {e.response.status_code})" if gone else f"page did not open: {type(e).__name__}"
+
+
+def told(e):
+    """An error in plain words, for the Sources panel on the site."""
+    if isinstance(e, httpx.HTTPStatusError):
+        return f"{e.request.url.host}: HTTP {e.response.status_code}"
+    if isinstance(e, httpx.TransportError):
+        host = e._request.url.host if e._request else "the site"
+        return f"{host}: " + ("did not answer" if isinstance(e, httpx.TimeoutException) else "could not connect")
+    return str(e) if isinstance(e, (Blocked, RuntimeError)) else f"{type(e).__name__}: {e}"
 
 
 # ---------- reading pages ----------
@@ -474,7 +484,7 @@ def official(web, entry, by_hand=()):
         try:
             return official_page(web, entry, url)
         except (httpx.HTTPError, Blocked) as e:
-            errors.append(f"{urlsplit(url).hostname}: {type(e).__name__}: {e}")
+            errors.append(told(e))
     for url in site_links(web, entry["url"]):
         found = read_announcement(web, url, entry)
         if found:

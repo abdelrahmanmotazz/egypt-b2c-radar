@@ -212,7 +212,7 @@ def timing(raw):
 
 CITIES = [  # most specific first; Cairo last because "Cairo" also appears in names of other places
     ("Giza", r"giza|6th? of october|6 october|sixth of october|sheikh zayed|dahshur|haram|الجيزه|اكتوبر|الشيخ زايد"),
-    ("Alexandria", r"alexandria|borg el arab|الاسكندريه"), ("North Coast", r"north coast|alamein|الساحل|العلمين"),
+    ("Alexandria", r"alexandria(?! marsa matrouh)|borg el arab|الاسكندريه"), ("North Coast", r"north coast|alamein|الساحل|العلمين"),
     ("Dakahlia", r"mansoura|dakahlia|gama?sa|المنصوره|الدقهليه"), ("Gharbia", r"tanta|gharbia|طنطا|الغربيه"),
     ("Sharqia", r"zagazig|sharqia|10th of ramadan|الزقازيق|الشرقيه"), ("Kafr El Sheikh", r"kafr el ?sh[ea]i?kh|kafr el shaikh|كفر الشيخ"),
     ("Qalyubia", r"benha|banha|qalyubia|obour|بنها|القليوبيه|العبور"), ("Menoufia", r"men[oua]+fia|monufia|shibin|المنوفيه"),
@@ -290,7 +290,8 @@ def row(raw):
         "category": None, "is_flagship": bool(raw.get("flagship")),
         "start": iso(start), "end": iso(end), "has_time": has_time, "when_text": raw.get("when_text"),
         "more_dates": [d for d in raw.get("more_days") or [] if d > day(start).isoformat()] if start else [],
-        "city": city_of([*raw["address"], raw.get("venue")]), "venue": text(raw.get("venue")),
+        "city": city_of([*raw["address"], raw.get("venue"), raw["title"]]),
+        "venue": None if squash(raw.get("venue")) in ("tbd", "tba", "tobeannounced") else text(raw.get("venue")),
         "is_online": bool(raw.get("is_online")),
         "event_url": url, "registration_url": web_link(raw.get("registration_url")),
         "sources": [{"name": raw["source"], "url": url}],

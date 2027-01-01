@@ -172,9 +172,10 @@ async function load() {
   buildHorizon();
   const updated = radar.generated_at;
   const bad = radar.sources.filter((s) => s.status === 'Failed').length;
-  $('#fresh').textContent = `Updated ${dayOf(updated) === today ? '' : shortDay(dayOf(updated)) + ', '}${clock(updated)}`;
+  put($('#fresh'), [h('span', null, 'Updated '), `${dayOf(updated) === today ? '' : shortDay(dayOf(updated)).replace(' ', '\u00a0') + ', '}${clock(updated)}`]);
   $('#open-panel').classList.toggle('warn', bad > 0);
   $('#open-panel').title = bad ? `${plural(bad, 'source')} failed in the last run` : 'Sources and display';
+  $('#open-panel').setAttribute('aria-label', `Sources and display${bad ? `, ${plural(bad, 'source')} failed in the last run` : ''}`);
   readUrl();
   syncDrawer();
   document.body.classList.add('ready');
@@ -217,6 +218,7 @@ function urlFor(next, event) {
 }
 
 function set(change, push) {
+  if (afterLeaving(() => set(change, push))) return;
   Object.assign(state, change);
   history[push ? 'pushState' : 'replaceState'](null, '', urlFor(state));
   const f = $('#filters').elements;
@@ -663,7 +665,16 @@ function exportLeads(rows) {
 
 /* ---------- event drawer ---------- */
 
+// Closing the drawer goes one step back, and the browser finishes that a moment later.
+// Whatever is tapped in between waits, or that step would undo it or leave the page.
+let leaving = false;
+function afterLeaving(run) {
+  if (leaving) addEventListener('popstate', run, { once: true });
+  return leaving;
+}
+
 function openEvent(e) {
+  if (afterLeaving(() => openEvent(e))) return;
   $('#palette').close();
   if (!$('#drawer').open) opener = document.activeElement?.dataset?.f;
   // Moving between events inside the drawer keeps one history step, so closing it always closes it.
@@ -806,7 +817,7 @@ function setTheme(id) {
     $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   };
   store.set('theme', id);
-  if (document.startViewTransition && !calm.matches) document.startViewTransition(apply); else apply();
+  if (document.startViewTransition && !calm.matches) document.startViewTransition(apply).ready.catch(() => {}); else apply(); // a newer switch skips the older fade
 }
 
 function openPanel() {
@@ -1104,9 +1115,9 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('click',
 $('#drawer').addEventListener('close', (ev) => {
   // The list may have been redrawn while the drawer was open, so find the same button again.
   if (opener && (document.activeElement === document.body || ev.target.contains(document.activeElement))) $(`[data-f="${CSS.escape(opener)}"]`)?.focus({ preventScroll: true });
-  if (!new URLSearchParams(location.search).has('e')) return;
-  if (history.state?.drawer) history.back(); else history.replaceState(null, '', urlFor(state));
+  if (leaving || ev.target.open || !new URLSearchParams(location.search).has('e')) return;
+  if (history.state?.drawer) { leaving = true; history.back(); } else history.replaceState(null, '', urlFor(state));
 });
-addEventListener('popstate', () => { if (radar) { readUrl(); syncDrawer(); } });
+addEventListener('popstate', () => { leaving = false; if (radar) { readUrl(); syncDrawer(); } });
 
 load().then(() => radar && readClip());
