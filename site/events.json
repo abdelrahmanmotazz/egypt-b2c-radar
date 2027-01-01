@@ -1,25 +1,23 @@
 {
- "generated_at": "2027-01-01T21:15:46+02:00",
+ "generated_at": "2027-01-01T21:38:07+02:00",
  "run": {
-  "id": "53185859551",
-  "new": 1,
-  "new_ids": [
-   "657cf5f06390"
-  ],
-  "removed": 1
+  "id": "53188542713",
+  "new": 0,
+  "new_ids": [],
+  "removed": 0
  },
  "sources": [
   {
    "name": "Eventbrite",
    "status": "Failed",
    "count": 22,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": "HTTPStatusError: Client error '405 Not Allowed' for url 'https://www.eventbrite.com/d/egypt/events/'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/405",
    "attempts": {
     "total": 2,
     "problems": [
      {
-      "time": "2027-01-01T21:11:25+02:00",
+      "time": "2027-01-01T21:33:39+02:00",
       "url": "https://www.eventbrite.com/d/egypt/events/",
       "how": "as event-reader/1.0",
       "outcome": "HTTP 405"
@@ -29,12 +27,12 @@
   },
   {
    "name": "Meetup",
-   "status": "OK",
+   "status": "Failed",
    "count": 8,
-   "checked_at": "2027-01-01T21:11+02:00",
-   "note": null,
+   "checked_at": "2027-01-01T21:33+02:00",
+   "note": "RuntimeError: failed on purpose, as a test",
    "attempts": {
-    "total": 21,
+    "total": 0,
     "problems": []
    }
   },
@@ -42,7 +40,7 @@
    "name": "TicketsMarche",
    "status": "OK",
    "count": 32,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 55,
@@ -53,7 +51,7 @@
    "name": "TEDx",
    "status": "OK",
    "count": 25,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 66,
@@ -64,7 +62,7 @@
    "name": "GDG",
    "status": "OK",
    "count": 2,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 84,
@@ -75,7 +73,7 @@
    "name": "Added by team",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 0,
@@ -86,7 +84,7 @@
    "name": "Official: Techne Summit",
    "status": "OK",
    "count": 0,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": "2 on Horizon",
    "attempts": {
     "total": 3,
@@ -97,7 +95,7 @@
    "name": "Official: RiseUp Summit",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 2,
@@ -108,7 +106,7 @@
    "name": "Official: Egypt Career Summit",
    "status": "OK",
    "count": 0,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": "1 on Horizon",
    "attempts": {
     "total": 2,
@@ -119,7 +117,7 @@
    "name": "Official: EDU GATE",
    "status": "OK",
    "count": 3,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 5,
@@ -130,7 +128,7 @@
    "name": "Official: AUC Employment Fair",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 2,
@@ -141,43 +139,43 @@
    "name": "Official: Ain Shams Career Expo",
    "status": "Failed",
    "count": 0,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": "careerexpo.asu.edu.eg: ConnectTimeout: timed out; www.asu.edu.eg: ConnectTimeout: timed out",
    "attempts": {
     "total": 6,
     "problems": [
      {
-      "time": "2027-01-01T21:11:35+02:00",
+      "time": "2027-01-01T21:33:48+02:00",
       "url": "https://careerexpo.asu.edu.eg/robots.txt",
       "how": "as event-reader/1.0",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-01T21:11:48+02:00",
+      "time": "2027-01-01T21:34:02+02:00",
       "url": "https://careerexpo.asu.edu.eg/robots.txt",
       "how": "as event-reader/1.0, after 3s",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-01T21:12:06+02:00",
+      "time": "2027-01-01T21:34:20+02:00",
       "url": "https://careerexpo.asu.edu.eg/robots.txt",
       "how": "as Mozilla/5.0 (compatible; event-reader/1.0), after 8s",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-01T21:12:16+02:00",
+      "time": "2027-01-01T21:34:30+02:00",
       "url": "https://www.asu.edu.eg/robots.txt",
       "how": "as event-reader/1.0",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-01T21:12:29+02:00",
+      "time": "2027-01-01T21:34:43+02:00",
       "url": "https://www.asu.edu.eg/robots.txt",
       "how": "as event-reader/1.0, after 3s",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-01T21:12:47+02:00",
+      "time": "2027-01-01T21:35:01+02:00",
       "url": "https://www.asu.edu.eg/robots.txt",
       "how": "as Mozilla/5.0 (compatible; event-reader/1.0), after 8s",
       "outcome": "ConnectTimeout: timed out"
@@ -189,7 +187,7 @@
    "name": "Official: Egypt Energy Show Young Professionals",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 2,
@@ -200,7 +198,7 @@
    "name": "Official: PgDay Egypt",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 2,
@@ -211,7 +209,7 @@
    "name": "Official: Cairo Dreamin",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 2,
@@ -222,7 +220,7 @@
    "name": "Official: IEEE Egypt",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 2,
@@ -233,7 +231,7 @@
    "name": "Official: Enactus Egypt",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-01T21:11+02:00",
+   "checked_at": "2027-01-01T21:33+02:00",
    "note": null,
    "attempts": {
     "total": 2,
@@ -281,7 +279,7 @@
    "proof": {
     "url": "https://edugate-eg.com/events/94",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "EDU GATE",
@@ -311,7 +309,7 @@
    },
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 9.6,
    "score_reasons": [
@@ -347,7 +345,7 @@
    "proof": {
     "url": "https://edugate-eg.com/events/120",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "EDU GATE",
@@ -377,7 +375,7 @@
    },
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 9.6,
    "score_reasons": [
@@ -413,7 +411,7 @@
    "proof": {
     "url": "https://edugate-eg.com/events/122",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "EDU GATE",
@@ -443,7 +441,7 @@
    },
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 9.6,
    "score_reasons": [
@@ -479,7 +477,7 @@
    "proof": {
     "url": "https://riseupsummit.com",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -499,7 +497,7 @@
    },
    "kind": null,
    "first_seen": "2027-01-01T21:15+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 9.5,
    "score_reasons": [
@@ -534,7 +532,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/72310",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxFrenchUniversityinEgypt",
@@ -545,7 +543,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -580,7 +578,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/69587",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxHITU",
@@ -591,7 +589,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -626,7 +624,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/69831",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxAssuit University",
@@ -637,7 +635,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -672,7 +670,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71119",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxCapital University",
@@ -683,7 +681,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -718,7 +716,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71512",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxAin Shams U",
@@ -729,7 +727,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -816,7 +814,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71761",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxMansoura National University",
@@ -827,7 +825,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -862,7 +860,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/70167",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxECU",
@@ -873,7 +871,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -908,7 +906,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71503",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxAzhar University",
@@ -919,7 +917,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -972,7 +970,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 7.8,
    "score_reasons": [
     "Student activity: starts at 7.6",
@@ -1006,7 +1004,7 @@
    "proof": {
     "url": "https://gdg.community.dev/events/details/google-gdg-hurghada-presents-cloud-amp-ai-kickstart-from-zero-to-your-first-automated-app",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "GDG Hurghada",
@@ -1023,7 +1021,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:10+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.7,
    "score_reasons": [
@@ -1058,7 +1056,7 @@
    "proof": {
     "url": "https://gdg.community.dev/events/details/google-gdg-alexandria-presents-alexandria-devfest-2026",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "GDG Alexandria",
@@ -1075,7 +1073,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:10+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.7,
    "score_reasons": [
@@ -1110,7 +1108,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/72139",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxBISM Youth",
@@ -1121,7 +1119,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1155,7 +1153,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71228",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxOmar Ibn ElKhattab School",
@@ -1166,7 +1164,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1200,7 +1198,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71863",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxTahrir Square Youth",
@@ -1211,7 +1209,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1245,7 +1243,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71256",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxMASE Youth",
@@ -1256,7 +1254,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1290,7 +1288,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71311",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxSt Joseph Youth",
@@ -1301,7 +1299,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1335,7 +1333,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/70250",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxLuxor STEM School Youth",
@@ -1346,7 +1344,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1380,7 +1378,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71110",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxACIC International School",
@@ -1391,7 +1389,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1425,7 +1423,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/72258",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxBSEE Youth",
@@ -1436,7 +1434,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1470,7 +1468,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/70081",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxSPIS Youth",
@@ -1481,7 +1479,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1515,7 +1513,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/72372",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxSmart Schools Kafr El Sheikh Youth",
@@ -1526,7 +1524,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1560,7 +1558,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71541",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxBedayia School Youth",
@@ -1571,7 +1569,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1605,7 +1603,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71868",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxCarleton College",
@@ -1616,7 +1614,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1650,7 +1648,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71326",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxISEE Youth",
@@ -1661,7 +1659,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1921,7 +1919,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 6.6,
    "score_reasons": [
     "Language and culture: starts at 6.6"
@@ -1972,7 +1970,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 6.6,
    "score_reasons": [
     "Language and culture: starts at 6.6"
@@ -2005,7 +2003,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/69438",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxAlkawmia",
@@ -2016,7 +2014,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2050,7 +2048,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/68415",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxRasElBar",
@@ -2061,7 +2059,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2095,7 +2093,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/70978",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxEast Katameya",
@@ -2106,7 +2104,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2140,7 +2138,7 @@
    "proof": {
     "url": "https://www.ted.com/tedx/events/71108",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "TEDxAl Kawthar",
@@ -2151,7 +2149,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2185,7 +2183,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Salah-El-Daly_9882",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2196,7 +2194,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2236,7 +2234,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/mohamed-fawzy_9559",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2247,7 +2245,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2281,7 +2279,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/9966",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2292,7 +2290,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2326,7 +2324,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Zabady-Khalat_9922",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2337,7 +2335,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2371,7 +2369,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Box-El-3eela_8775",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2382,7 +2380,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2416,7 +2414,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Masr-betdhak_9982",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2427,7 +2425,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2461,7 +2459,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/mazaher_9959",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2472,7 +2470,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2506,7 +2504,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/salah_eldaly_9956",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2517,7 +2515,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2551,7 +2549,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/amr-selim_9921",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2562,7 +2560,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2596,7 +2594,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/bas_mobasher-9980",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2607,7 +2605,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2641,7 +2639,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/9931",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2652,7 +2650,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2686,7 +2684,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/mini_teatro_9945",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2697,7 +2695,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2731,7 +2729,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/boosh-boshasha_9965",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2742,7 +2740,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2776,7 +2774,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Gaby-Bishara_9947",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2787,7 +2785,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2821,7 +2819,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Boosh_9938",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2832,7 +2830,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2866,7 +2864,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Mohamed-Samy-Concert_9881",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2877,7 +2875,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2911,7 +2909,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Mevlevi-Night_9978",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2922,7 +2920,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2956,7 +2954,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/AGY_9840",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -2967,7 +2965,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3004,7 +3002,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/porto-vibes_9958",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3015,7 +3013,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3049,7 +3047,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/ahmed-hassan_9991",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3060,7 +3058,7 @@
    "footfall": null,
    "kind": "Standup Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3094,7 +3092,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/it-expires_9983",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3105,7 +3103,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3139,7 +3137,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Teseenaty_9919",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3150,7 +3148,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3184,7 +3182,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/weghet-mazar_9975",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3195,7 +3193,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3229,7 +3227,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/tablet-elsett_9968",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3240,7 +3238,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3274,7 +3272,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Oliver_9614",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3285,7 +3283,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3319,7 +3317,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Box-el-3eela_9810",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3330,7 +3328,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3364,7 +3362,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/disco_misr_9920",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3375,7 +3373,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3409,7 +3407,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/ser_mansy_9917",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3420,7 +3418,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3454,7 +3452,7 @@
    "proof": {
     "url": "https://2027.pgegypt.org",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": "PostgreSQL Egypt",
@@ -3476,7 +3474,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 4.3,
    "score_reasons": [
@@ -3633,7 +3631,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 4.2,
    "score_reasons": [
     "General: starts at 4.2"
@@ -3666,7 +3664,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/M-Squared_9977",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3677,7 +3675,7 @@
    "footfall": null,
    "kind": "Activities",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -3731,7 +3729,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 4.2,
    "score_reasons": [
     "General: starts at 4.2"
@@ -3815,7 +3813,7 @@
    "proof": {
     "url": "https://www.cairodreamin.com",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -3832,7 +3830,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:21+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -4020,7 +4018,7 @@
    "proof": {
     "url": "https://www.egypes.com/features/young-professionals",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -4047,7 +4045,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 3.0,
    "score_reasons": [
@@ -4501,7 +4499,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/El-Leila-El-Kebira_9903",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -4512,7 +4510,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -4564,7 +4562,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 1.5,
    "score_reasons": [
     "Tour, kids or private: starts at 1.5"
@@ -4615,7 +4613,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 1.5,
    "score_reasons": [
     "Tour, kids or private: starts at 1.5"
@@ -4666,7 +4664,7 @@
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
    "last_seen": "2027-01-01T21:15+02:00",
-   "is_last_seen": false,
+   "is_last_seen": true,
    "score": 1.5,
    "score_reasons": [
     "Tour, kids or private: starts at 1.5"
@@ -4699,7 +4697,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/three-Squirrel_9981",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -4710,7 +4708,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -4744,7 +4742,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/little-red_9974",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -4755,7 +4753,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -4944,7 +4942,7 @@
    "proof": {
     "url": "https://technesummit.com/2027",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -4968,8 +4966,8 @@
     "source": "https://technesummit.com/2027"
    },
    "kind": null,
-   "first_seen": "2027-01-01T21:15+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "first_seen": "2027-01-01T21:38+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 9.5,
    "score_reasons": [
@@ -5004,7 +5002,7 @@
    "proof": {
     "url": "https://technesummit.com/2027",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -5028,8 +5026,8 @@
     "source": "https://technesummit.com/2027"
    },
    "kind": null,
-   "first_seen": "2027-01-01T21:15+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "first_seen": "2027-01-01T21:38+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 9.5,
    "score_reasons": [
@@ -5064,7 +5062,7 @@
    "proof": {
     "url": "https://egyptcareersummit.com",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T21:15+02:00"
+    "checked_at": "2027-01-01T21:38+02:00"
    },
    "organizer": {
     "name": null,
@@ -5074,8 +5072,8 @@
    "is_free": null,
    "footfall": null,
    "kind": null,
-   "first_seen": "2027-01-01T21:15+02:00",
-   "last_seen": "2027-01-01T21:15+02:00",
+   "first_seen": "2027-01-01T21:38+02:00",
+   "last_seen": "2027-01-01T21:38+02:00",
    "is_last_seen": false,
    "score": 9.2,
    "score_reasons": [
