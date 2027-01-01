@@ -46,6 +46,20 @@ jobs:
       - name: Install libraries
         run: |
           pip install --quiet --only-binary :all: -r requirements.txt
+      - name: Get the pages saved by the last run
+        if: inputs.mode != 'add'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/pages.json.gz
+          key: pages-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pages-
+      # Its own step: the code that reads outside pages never has the token. Without a token it does nothing.
+      - name: Read Instagram
+        if: inputs.mode != 'add'
+        continue-on-error: true
+        env:
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+        run: python -m radar.instagram
       - name: Read sources
         if: inputs.mode != 'add'
         env:

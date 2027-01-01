@@ -1,6 +1,6 @@
 """python -m radar.run      : collect -> clean -> score -> audit -> write site/events.json, .csv, .xlsx
 python -m radar.run add  : save the one event in $EVENT to data/manual.json and add it to the dataset
-CHECK_ONLY=1 reads and reports but writes nothing. FAIL_SOURCE=<name> fails that source on purpose, as a test.
+CHECK_ONLY=1 reads and reports but publishes nothing (it only keeps its saved pages in .cache). FAIL_SOURCE=<name> fails that source on purpose, as a test.
 """
 import copy
 import csv
@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -30,7 +31,9 @@ def collect(jobs):
         status = {"name": name, "status": "OK", "count": 0, "checked_at": clean.now().isoformat(timespec="minutes"),
                   "note": None}
         sources.LOG.rows = log = []
-        status["log"] = log
+        sources.LOG.meter = meter = {}
+        status["log"], status["meter"] = log, meter
+        started = time.monotonic()
         try:
             if name == os.environ.get("FAIL_SOURCE"):
                 raise RuntimeError("failed on purpose, as a test")
@@ -41,6 +44,8 @@ def collect(jobs):
             return [], {**status, "status": "Blocked", "note": str(e)}, []
         except Exception as e:  # any surprise in one site must show as a failed source, not kill the run
             return [], {**status, "status": "Failed", "note": sources.told(e)[:200]}, []
+        finally:
+            meter["seconds"] = round(time.monotonic() - started, 1)
         return events, status, drops
 
     with ThreadPoolExecutor(len(jobs)) as pool:  # each thread waits on a different site
@@ -53,6 +58,7 @@ def settle(rows, previous, horizon=()):
     """Rows -> (sorted events, number merged away, what changed since the previous dataset)."""
     before = previous.get("events", [])
     first_seen = {s["url"]: e["first_seen"] for e in before for s in e["sources"]}
+    by_id = {e["id"]: e for e in before}
     total = len(before)
     events, merged = clean.merge(rows)
     # One official page can list several events, so there the title is part of the id.
@@ -61,7 +67,7 @@ def settle(rows, previous, horizon=()):
     for e in [*events, *horizon]:
         if pages[page(e)] > 1:
             e["id"] = hashlib.sha256(f"{e['event_url']} {e['title']}".encode()).hexdigest()[:12]
-    new = []
+    new, changed = [], []
     for e in events:
         score.score(e)
         known = [first_seen[s["url"]] for s in e["sources"] if s["url"] in first_seen and pages[page(e)] == 1]
@@ -70,10 +76,32 @@ def settle(rows, previous, horizon=()):
         e["first_seen"] = min(known + [e["first_seen"]])
         if not known:
             new.append(e["id"])
+        old = by_id.get(e["id"])
+        e["changed"] = moved(e, old)
+        if e["changed"] and e["changed"] != old.get("changed"):
+            changed.append(e["id"])
     events.sort(key=lambda e: (-e["score"], e["start"], e["title"]))
     # The page waits for its own run id to appear here before it says "Done".
-    return events, merged, {"id": os.environ.get("GITHUB_RUN_ID"), "new": len(new), "new_ids": new,
+    return events, merged, {"id": os.environ.get("GITHUB_RUN_ID"), "new": len(new), "new_ids": new, "changed_ids": changed,
                             "removed": max(0, total + len(new) - len(events))}
+
+
+def moved(e, old):
+    """{"at", "what": [[field, before, now]]} when a date or venue the team may have planned around changed.
+    Shown for a week. A repeating event moving on to its next date is not a change."""
+    if not old:
+        return None
+    what = []
+    if e["start"][:10] != old["start"][:10] and not (e["more_dates"] or old["more_dates"]):
+        what.append(["date", old["start"][:10], e["start"][:10]])
+    elif e["has_time"] and old["has_time"] and e["start"][:10] == old["start"][:10] and e["start"] != old["start"]:
+        what.append(["time", old["start"][11:16], e["start"][11:16]])
+    if e["venue"] and old["venue"] and clean.squash(e["venue"]) != clean.squash(old["venue"]):
+        what.append(["venue", old["venue"], e["venue"]])
+    if what:
+        return {"at": clean.now().isoformat(timespec="minutes"), "what": what}
+    last = old.get("changed")
+    return last if last and clean.now() - datetime.fromisoformat(last["at"]) < timedelta(days=KEEP_DAYS) else None
 
 
 def count_sources(events):
@@ -114,8 +142,14 @@ def build(raws, previous, statuses, drops):
 
     counts = count_sources(events)
     ahead = Counter(s["name"] for e in horizon for s in e["sources"])
+    was = {s["name"]: s for s in previous.get("sources", [])}
     for s in statuses:
-        log = s.pop("log", [])
+        log, meter, old = s.pop("log", []), s.pop("meter", {}), was.get(s["name"], {})
+        # How hard the source was to read, for the Sources panel: seconds, kilobytes, and pages not asked for again.
+        s["cost"] = {"seconds": meter.get("seconds", 0), "kb": round(meter.get("bytes", 0) / 1024), "reused": meter.get("reused", 0)}
+        s["before"] = old.get("count")
+        fine = s["status"] not in ("Failed", "Blocked")
+        s["last_ok"] = s["checked_at"] if fine else old.get("last_ok") or (old.get("checked_at") if old.get("status") in ("OK", "Empty") else None)
         s["attempts"] = {"total": len(log), "problems": [x for x in log if x["outcome"] != "OK"][:10]}
         s["count"] = counts[s["name"]]
         if s["status"] == "OK" and not counts[s["name"]] + ahead[s["name"]]:
@@ -123,10 +157,10 @@ def build(raws, previous, statuses, drops):
         if ahead[s["name"]]:
             s["note"] = f"{ahead[s['name']]} on Horizon"
     statuses = statuses + [
-        {"name": "Instagram", "status": "Blocked", "count": 0, "checked_at": None, "note": "Not connected: needs the team's API token"},
         {"name": "10times", "status": "Blocked", "count": 0, "checked_at": None, "note": "Refuses automated reading. https://10times.com/egypt"}]
     data = {"generated_at": clean.now().isoformat(timespec="seconds"), "run": changes, "sources": statuses,
-            "events": events, "horizon": horizon, "review": []}
+            "events": events, "horizon": horizon,
+            "review": [{"source": d[0], "title": d[1], "url": d[3]} for d in drops if d[2] == sources.REVIEW][:30]}
     return data, drops, merged
 
 
@@ -259,10 +293,12 @@ def summary(data):
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(f"{len(data['events'])} events, {data['run']['new']} new, {data['run']['removed']} removed\n\n"
-                    "| Source | Status | Events | Requests | Note |\n|---|---|---|---|---|\n")
+                    "| Source | Status | Events | Requests | Seconds | KB | Reused | Note |\n|---|---|---|---|---|---|---|---|\n")
             for s in data["sources"]:
                 note = (s["note"] or "").replace("|", "/").replace("\n", " ")
-                f.write(f"| {s['name']} | {s['status']} | {s['count']} | {s.get('attempts', {}).get('total', '')} | {note} |\n")
+                cost = s.get("cost", {})
+                f.write(f"| {s['name']} | {s['status']} | {s['count']} | {s.get('attempts', {}).get('total', '')} | "
+                        f"{cost.get('seconds', '')} | {cost.get('kb', '')} | {cost.get('reused', '')} | {note} |\n")
 
 
 def main():
@@ -271,15 +307,21 @@ def main():
     previous = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else {}
     if sys.argv[1:] == ["add"]:
         return main_add(previous)
-    jobs = sources.all_sources(sources.Web())
+    saved_pages = sources.Saved(sources.PAGES)
+    jobs = sources.all_sources(sources.Web(saved=saved_pages))
     if os.environ.get("FAIL_SOURCE") and os.environ["FAIL_SOURCE"] not in jobs:
         print("::error::FAIL_SOURCE must be one of:", ", ".join(jobs))
         return 1
+    started = time.monotonic()
     raws, statuses, drops = collect(jobs)
+    saved_pages.write()
+    print(f"Read in {time.monotonic() - started:.0f} s\n")
     attempts = [[cell(v) for v in (s["name"], *x.values())] for s in statuses for x in s["log"]]
     data, drops, merged = build(raws, previous, statuses, drops)
     for s in data["sources"]:
-        print(f"{s['status']:8} {s['count']:4}  {s['name']}  {s['note'] or ''}")
+        cost = s.get("cost", {"seconds": 0, "kb": 0, "reused": 0})
+        print(f"{s['status']:8} {s['count']:4} {cost['seconds']:6} s {s.get('attempts', {}).get('total', 0):4} requests "
+              f"{cost['kb']:6} KB {cost['reused']:3} reused  {s['name']}  {s['note'] or ''}")
     print(f"\n{len(raws)} read + {len(drops)} dropped in all; {merged} merged; "
           f"{len(data['events'])} events, {len(data['horizon'])} on Horizon")
     for (source, reason), n in Counter((d[0], d[2]) for d in drops).most_common():

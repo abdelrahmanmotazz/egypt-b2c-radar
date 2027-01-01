@@ -1,0 +1,11 @@
+{
+  "name": "Egypt B2C RADAR",
+  "short_name": "RADAR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#060B18",
+  "theme_color": "#060B18",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "share_target": { "action": "./", "method": "GET", "params": { "title": "share_title", "text": "share_text", "url": "share_url" } }
+}

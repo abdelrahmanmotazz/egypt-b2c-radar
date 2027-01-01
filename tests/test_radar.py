@@ -10,7 +10,7 @@ from pathlib import Path
 import openpyxl
 import pytest
 
-from radar import clean, digest, run, score, sources
+from radar import clean, digest, instagram, run, score, sources
 
 FIX = Path(__file__).parent / "fixtures"
 
@@ -40,10 +40,13 @@ class FakeWeb:
     def __init__(self, pages):
         self.pages = pages
 
-    def get(self, url):
+    def get(self, url, mark=None, hours=0):
         if url not in self.pages:
             raise sources.httpx.ConnectTimeout("no such page")
         return url, self.pages[url]
+
+    def checked_at(self, url):
+        return None
 
 
 # ---------- one test per bug of the old build ----------
@@ -636,3 +639,216 @@ def test_security_header_allows_exactly_the_inline_script():
     inline = re.findall(r"<script>(.*?)</script>", (root / "site/index.html").read_text(encoding="utf-8"), re.S)
     hashes = re.findall(r"'sha256-([^']+)'", (root / "vercel.json").read_text(encoding="utf-8"))
     assert hashes == [base64.b64encode(hashlib.sha256(i.encode()).digest()).decode() for i in inline]
+
+
+# ---------- speed: reuse, pacing, lists ----------
+
+def test_unchanged_page_is_confirmed_with_a_304_and_never_sent_again():
+    sent = []
+
+    def answers(request):
+        if request.url.path == "/robots.txt":
+            return reply(text="")
+        sent.append(request.headers.get("if-none-match"))
+        return reply(304, "") if sent[-1] == '"v1"' else sources.httpx.Response(200, text="page", headers={"etag": '"v1"'})
+    saved = sources.Saved()
+    for _ in range(2):  # two runs sharing one store
+        web = server(answers)
+        web.saved = saved
+        assert web.get("https://x.test/a") == ("https://x.test/a", "page")
+    assert sent == [None, '"v1"']
+
+
+def test_saved_page_is_reused_only_while_its_row_is_the_same_and_it_is_young(monkeypatch):
+    asked, saved = [], sources.Saved()
+
+    def read(mark, hours=30):
+        web = server(lambda r: reply(text="") if r.url.path == "/robots.txt" else (asked.append(1), reply(text=f"copy {len(asked)}"))[1])
+        web.saved = saved
+        return web.get("https://x.test/a", mark, hours)[1], web.checked_at("https://x.test/a")
+    first = read("row 1")
+    assert first == ("copy 1", "2027-01-01T19:00+02:00")
+    monkeypatch.setattr(clean, "now", lambda: datetime(2027, 1, 2, 19, 0, tzinfo=clean.CAIRO))
+    assert read("row 1") == first  # the check time shown to the team stays the real one
+    assert read("row 2")[0] == "copy 2"
+    monkeypatch.setattr(clean, "now", lambda: datetime(2027, 1, 4, 19, 0, tzinfo=clean.CAIRO))
+    assert read("row 2")[0] == "copy 3"
+
+
+def test_event_close_to_its_day_is_always_opened_again():
+    assert sources.mark("2027-01-04", "t") is None and sources.mark(None, "t") is None and sources.mark("soon", "t") is None
+    assert sources.mark("2027-01-05", "t") != sources.mark("2027-01-05", "t2")
+
+
+def test_damaged_store_is_ignored_and_a_good_one_survives(tmp_path):
+    path = tmp_path / "c" / "pages.json.gz"
+    store = sources.Saved(path)
+    store.pages["https://x.test/"] = {"at": clean.now().isoformat(), "final": "https://x.test/", "html": "مرحبا", "mark": None, "etag": None, "modified": None}
+    store.write()
+    assert sources.Saved(path).pages["https://x.test/"]["html"] == "مرحبا"
+    path.write_bytes(b"broken")
+    assert sources.Saved(path).pages == {}
+
+
+@pytest.mark.parametrize("robots, least", [("", 1.0), ("User-agent: *\nCrawl-delay: 2", 2.0)])
+def test_requests_to_one_host_keep_their_distance(robots, least, monkeypatch):
+    clock, starts = [0.0], []
+    monkeypatch.setattr(sources.time, "monotonic", lambda: clock[0])
+
+    def answers(request):
+        if request.url.path != "/robots.txt":
+            starts.append(clock[0])
+        return reply(text=robots if request.url.path == "/robots.txt" else "page")
+    web = server(answers)
+    web.pause = lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+    sources.spread(web.get, [f"https://x.test/{i}" for i in range(5)], workers=1)
+    assert all(b - a >= least for a, b in zip(starts, starts[1:])) and len(starts) == 5
+
+
+@pytest.mark.parametrize("code, most", [(405, 3), (429, 3), (403, 4)])
+def test_a_refusing_site_is_not_sent_the_rest_of_the_queue(code, most):
+    seen = []
+    web = server(lambda r: reply(text="") if r.url.path == "/robots.txt" else reply(code), seen)
+    got = sources.read_all(web, [f"https://x.test/{i}" for i in range(20)])
+    assert all(isinstance(page, sources.Blocked) for _, page in got)
+    assert len([p for p, _ in seen if p != "/robots.txt"]) <= most
+
+
+def test_host_that_was_dead_last_time_gets_one_try():
+    def dead(request):
+        raise sources.httpx.ConnectTimeout("timed out")
+    saved, tries = sources.Saved(), []
+    for _ in range(2):
+        seen = []
+        web = server(dead, seen)
+        web.saved = saved
+        with pytest.raises(sources.httpx.ConnectTimeout):
+            web.get("https://x.test/a")
+        tries.append(len(seen))
+    assert tries == [3, 1]
+    web = server(lambda r: reply(text=""))
+    web.saved = saved
+    web.get("https://x.test/a")
+    assert saved.dead == {}
+
+
+CHAPTERS = '"url": "https://gdg.community.dev/gdg-alexandria/", "city": "A", "city_name": "A", "country": "Egypt"'
+DEVFEST = "https://gdg.community.dev/events/details/google-gdg-alexandria-presents-alexandria-devfest-2026/"
+
+
+def gdg_site(monkeypatch, tmp_path, sitemap):
+    monkeypatch.setattr(sources, "SITE", tmp_path)
+    return sources.gdg(FakeWeb({"https://gdg.community.dev/chapters/": CHAPTERS, DEVFEST: page("gdg_event"),
+                                "https://gdg.community.dev/gdg-alexandria/": page("gdg_upcoming"), **sitemap}))[0]
+
+
+def test_gdg_events_come_from_the_monthly_lists(monkeypatch, tmp_path):
+    month = "https://gdg.community.dev/sitemap-events-2027-01.xml"
+    other = "https://gdg.community.dev/events/details/google-gdg-munich-presents-x/"
+    lists = {"https://gdg.community.dev/sitemap.xml": f"<loc>{month}</loc><loc>{month.replace('2027-01', '2026-12')}</loc>",
+             month: f"<url><loc>{DEVFEST}</loc><lastmod>2026-12-01</lastmod></url><url><loc>{other}</loc></url>"}
+    event, = gdg_site(monkeypatch, tmp_path, lists)
+    assert (event["title"], event["organizer"]) == ("Alexandria DevFest 2026", "GDG Alexandria")
+
+
+def test_gdg_falls_back_to_chapter_pages_without_a_sitemap(monkeypatch, tmp_path):
+    assert "Alexandria DevFest 2026" in [e["title"] for e in gdg_site(monkeypatch, tmp_path, {})]
+
+
+# ---------- social ----------
+
+def post(caption, **more):
+    return {"caption": caption, "permalink": "https://www.instagram.com/p/abc/", "timestamp": "2026-12-28T10:00:00+0000", **more}
+
+
+ACCOUNT = {"username": "club", "name": "Student Club"}
+
+
+def test_instagram_caption_becomes_an_event():
+    e, doubt = sources.from_post(post("Career Fair 2027\nJoin us on 15 February at 10:00 AM\nCairo University\nRegister before 10 February"), ACCOUNT)
+    row = clean.row(e)
+    assert doubt is None and clean.reject(e) is None
+    assert (row["title"], row["start"], row["city"]) == ("Career Fair 2027", "2027-02-15T10:00+02:00", "Cairo")
+    assert row["proof"]["kind"] == "Instagram API" and row["organizer"]["name"] == "Student Club"
+    e, _ = sources.from_post(post("ملتقى التوظيف\n١٥ فبراير\nجامعة القاهرة"), ACCOUNT)
+    assert (e["title"], e["start"]) == ("ملتقى التوظيف", "2027-02-15")
+
+
+@pytest.mark.parametrize("caption, doubt", [
+    ("Workshop in Cairo soon", "no readable date"), ("Workshop in Cairo 5 Feb, and again 9 March", "2 dates"),
+    ("Workshop 5 February", "no place in Egypt stated"), ("Summit in Istanbul, 5 February", "no place in Egypt stated"),
+    ("Workshop in Cairo\nDeadline 5 February", "no readable date")])
+def test_unclear_caption_goes_to_review_not_to_the_list(caption, doubt):
+    assert sources.from_post(post(caption), ACCOUNT) == (None, doubt)
+
+
+def test_posts_that_are_not_events_or_are_old_are_ignored():
+    assert sources.from_post(post("Happy new year Cairo, 5 February"), ACCOUNT) == (None, None)
+    assert sources.from_post(post("Workshop in Cairo 5 February", timestamp="2026-10-01T10:00:00+0000"), ACCOUNT) == (None, None)
+    assert sources.from_post(post("Workshop in Cairo 5 February", permalink="javascript:x"), ACCOUNT) == (None, None)
+
+
+def instagram_run(answers):
+    seen = []
+    client = sources.httpx.Client(headers={"Authorization": "Bearer SECRET"}, transport=sources.httpx.MockTransport(lambda r: (seen.append(r), answers(r))[1]))
+    return instagram.collect(client, ["club", "private"], lambda s: None), seen
+
+
+def test_instagram_api_to_dataset(monkeypatch, tmp_path):
+    def answers(request):
+        if request.url.path == "/me/accounts":
+            return sources.httpx.Response(200, json={"data": [{"id": "1"}, {"id": "2", "instagram_business_account": {"id": "77"}}]})
+        if "username(private)" in request.url.params["fields"]:
+            return sources.httpx.Response(400, json={"error": {"code": 110, "message": "SECRET detail"}})
+        return sources.httpx.Response(200, json={"business_discovery": {**ACCOUNT, "media": {"data": [
+            post("Hackathon Cairo\n5 February"), post("Last call! Hackathon\n5 February, Cairo"), post("Workshop in Cairo soon")]}}})
+    data, seen = instagram_run(answers)
+    assert "SECRET" not in json.dumps(data) and all("SECRET" not in str(r.url) for r in seen)
+    monkeypatch.setattr(sources, "POSTS", tmp_path / "i.json")
+    (tmp_path / "i.json").write_text(json.dumps(data), encoding="utf-8")
+    got, _, _ = run.build(*(lambda raws, statuses, drops: (raws, {}, statuses, drops))(*run.collect({"Instagram": sources.instagram})))
+    assert [e["title"] for e in got["events"]] == ["Hackathon Cairo"] and [r["title"] for r in got["review"]] == ["Workshop in Cairo soon"]
+
+
+def test_expired_instagram_token_says_so_and_stops(monkeypatch, tmp_path):
+    data, seen = instagram_run(lambda r: sources.httpx.Response(400, json={"error": {"code": 190}}))
+    assert len(seen) == 1 and "token expired" in data["stopped"]
+    monkeypatch.setattr(sources, "POSTS", tmp_path / "i.json")
+    with pytest.raises(sources.Blocked, match="Not connected"):
+        sources.instagram()
+    (tmp_path / "i.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(sources.Blocked, match="token expired"):
+        sources.instagram()
+
+
+def test_luma_calendar_keeps_only_egypt(monkeypatch):
+    item = lambda n, country: {"@type": "Event", "url": f"https://luma.com/{n}", "name": f"Founders night {n}", "startDate": "2027-02-01T18:00:00+02:00",
+                               "location": {"@type": "Place", "address": {"addressCountry": country, "addressLocality": "Cairo"}}}
+    html = lambda *items: f'<script type="application/ld+json">{json.dumps(list(items))}</script>'
+    monkeypatch.setattr(sources, "social", lambda: {"luma": ["https://luma.com/cal"]})
+    monkeypatch.setattr(sources, "known", lambda name: {})
+    events, drops = sources.luma(FakeWeb({"https://luma.com/cal": html(item("a", "EG"), item("b", "SG")), "https://luma.com/a": html(item("a", "EG"))}))
+    assert [e["title"] for e in events] == ["Founders night a"] and len(drops) == 1
+
+
+# ---------- changes and source health ----------
+
+def test_moved_date_is_reported_for_a_week_and_repeats_are_not():
+    old = run.build([raw(venue="Hall A")], {}, [status("Eventbrite")], [])[0]
+    assert old["events"][0]["changed"] is None
+    new = run.build([raw(start="2027-02-08T10:00:00+02:00", venue="Hall B")], old, [status("Eventbrite")], [])[0]
+    assert new["run"]["changed_ids"] == [new["events"][0]["id"]]
+    new["events"][0]["score"] = 9
+    mail = digest.compose(new, "")
+    assert "1 changed" in mail["Subject"] and "date was 2027-02-01, now 2027-02-08" in mail.get_content()
+    assert new["events"][0]["changed"]["what"] == [["date", "2027-02-01", "2027-02-08"], ["venue", "Hall A", "Hall B"]]
+    same = run.build([raw(start="2027-02-08T10:00:00+02:00", venue="Hall B")], new, [status("Eventbrite")], [])[0]
+    assert same["events"][0]["changed"] == new["events"][0]["changed"] and same["run"]["changed_ids"] == []
+    repeat = lambda start, more: run.clean.row(raw(start=start, more_days=more))
+    assert run.moved(repeat("2027-02-08", ["2027-02-15"]), repeat("2027-02-01", ["2027-02-08"])) is None
+
+
+def test_failing_source_shows_when_it_last_worked():
+    good = run.build([raw()], {}, [{**status("Eventbrite"), "checked_at": "2027-01-01T10:00+02:00"}], [])[0]
+    bad = run.build([], good, [{**status("Eventbrite", "Blocked"), "checked_at": "2027-01-01T19:00+02:00"}], [])[0]["sources"][0]
+    assert (bad["last_ok"], bad["before"]) == ("2027-01-01T10:00+02:00", 1)

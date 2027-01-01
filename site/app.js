@@ -8,9 +8,10 @@ const SORTS = { score: 'Highest score', date: 'Soonest first', title: 'Title A t
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const NO_CITY = 'City not stated';
+const ONLY = { new: 'New this week', moved: 'Changed this week', pitch: 'Ready to pitch', star: 'Shortlist' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-let radar, byKey, today, clashes;
+let radar, byKey, today, clashes, launch;
 let state = {};
 let calMonth, calDay;
 let onlyClashes = false;
@@ -91,6 +92,10 @@ function download(name, type, text) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// The shortlist lives in this browser. A link with ?ids= carries it to a teammate.
+const stars = () => new Set(store.get('stars').split('.').filter(Boolean));
+const keepStars = (ids) => store.set('stars', [...ids].join('.'));
+
 /* ---------- dates: strings in the file are already Cairo time ---------- */
 
 const dayOf = (iso) => (iso ? Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5 : null);
@@ -163,6 +168,8 @@ async function load() {
     byKey.set(e.key, e);
   }
   clashes = findClashes(radar.events);
+  // Everything found on the first day would count as new, so that day is left out.
+  launch = radar.events.reduce((m, e) => Math.min(m, dayOf(e.first_seen)), today);
 
   buildNext();
   buildNav();
@@ -171,14 +178,16 @@ async function load() {
   buildFilters();
   buildHorizon();
   const updated = radar.generated_at;
-  const bad = radar.sources.filter((s) => s.status === 'Failed').length;
+  const bad = radar.sources.filter(isSick).length;
   put($('#fresh'), [h('span', null, 'Updated '), `${dayOf(updated) === today ? '' : shortDay(dayOf(updated)).replace(' ', '\u00a0') + ', '}${clock(updated)}`]);
   $('#open-panel').classList.toggle('warn', bad > 0);
-  $('#open-panel').title = bad ? `${plural(bad, 'source')} failed in the last run` : 'Sources and display';
-  $('#open-panel').setAttribute('aria-label', `Sources and display${bad ? `, ${plural(bad, 'source')} failed in the last run` : ''}`);
+  $('#open-panel').title = bad ? `${plural(bad, 'source')} failed or dropped in the last run` : 'Sources and display';
+  $('#open-panel').setAttribute('aria-label', `Sources and display${bad ? `, ${plural(bad, 'source')} failed or dropped in the last run` : ''}`);
   readUrl();
   syncDrawer();
   document.body.classList.add('ready');
+  const mine = radar.events.filter((e) => e.changed && stars().has(e.id));
+  if (mine.length) toast(mine.length === 1 ? `On your shortlist, changed: ${mine[0].title}` : `${mine.length} events on your shortlist changed.`, 8000);
   scheduleDome();
 }
 
@@ -195,7 +204,7 @@ function findClashes(events) {
 
 /* ---------- URL is the state ---------- */
 
-const KEYS = ['view', 'q', 'city', 'cat', 'src', 'pri', 'flag', 'when', 'sort'];
+const KEYS = ['view', 'q', 'city', 'cat', 'src', 'pri', 'flag', 'only', 'ids', 'when', 'sort'];
 const DEFAULTS = { view: 'cards', sort: 'score' };
 
 function readUrl() {
@@ -204,8 +213,9 @@ function readUrl() {
   for (const k of KEYS) state[k] = p.get(k) || DEFAULTS[k] || '';
   if (!VIEWS[state.view]) state.view = 'cards';
   if (!SORTS[state.sort]) state.sort = 'score';
+  if (!ONLY[state.only]) state.only = '';
   const f = $('#filters').elements;
-  for (const k of ['q', 'city', 'cat', 'src', 'pri', 'sort']) f[k].value = state[k];
+  for (const k of ['q', 'city', 'cat', 'src', 'pri', 'only', 'sort']) f[k].value = state[k];
   render();
 }
 
@@ -222,10 +232,17 @@ function set(change, push) {
   Object.assign(state, change);
   history[push ? 'pushState' : 'replaceState'](null, '', urlFor(state));
   const f = $('#filters').elements;
-  for (const k of ['q', 'city', 'cat', 'src', 'pri', 'sort']) if (f[k].value !== state[k]) f[k].value = state[k];
+  for (const k of ['q', 'city', 'cat', 'src', 'pri', 'only', 'sort']) if (f[k].value !== state[k]) f[k].value = state[k];
   render();
 }
 
+const isNew = (e) => dayOf(e.first_seen) > launch && dayOf(e.first_seen) > today - 7;
+const PICKS = {
+  new: isNew,
+  moved: (e) => Boolean(e.changed),
+  pitch: (e) => e.score >= 6 && !e.is_online && e.from - today >= 14 && e.organizer.contacts.length > 0,
+  star: (e) => stars().has(e.id),
+};
 const inWeek = (e) => e.from <= today + 6 && e.to >= today;
 
 function matches(e) {
@@ -235,6 +252,8 @@ function matches(e) {
     && (!state.src || e.sources.some((s) => s.name === state.src))
     && (!state.pri || e.priority === state.pri)
     && (!state.flag || e.is_flagship)
+    && (!state.only || PICKS[state.only](e))
+    && (!state.ids || state.ids.split('.').includes(e.id))
     && (!state.when || (state.when === 'week' ? inWeek(e) : e.start.startsWith(state.when)))
     && words.every((w) => e.text.includes(w));
 }
@@ -268,7 +287,7 @@ function buildKpis() {
     type: 'button', title: hint, 'data-kpi': id, onclick: () => set(on() ? { pri: '', flag: '', when: '' } : change),
   }, h('b', null, String(n)), h('span', null, label));
   $('#kpis').replaceChildren(
-    kpi('total', 'events', ev.length, 'Show every event', { q: '', city: '', cat: '', src: '', pri: '', flag: '', when: '' }, () => false),
+    kpi('total', 'events', ev.length, 'Show every event', { q: '', city: '', cat: '', src: '', pri: '', flag: '', only: '', ids: '', when: '' }, () => false),
     kpi('high', 'high priority', ev.filter((e) => e.priority === 'High').length, 'Score 8.5 or more', { pri: 'High', flag: '', when: '' }, () => state.pri === 'High'),
     kpi('flag', 'flagships', ev.filter((e) => e.is_flagship).length, 'Named on the flagship watchlist', { pri: '', flag: '1', when: '' }, () => state.flag === '1'),
     kpi('week', 'this week', ev.filter(inWeek).length, `On between ${shortDay(today)} and ${shortDay(today + 6)}`, { pri: '', flag: '', when: 'week' }, () => state.when === 'week'),
@@ -323,6 +342,8 @@ function buildFilters() {
   fill('cat', 'All types', count(ev.map((e) => e.category)));
   fill('src', 'All sources', count(ev.flatMap((e) => [...new Set(e.sources.map((s) => s.name))])));
   fill('pri', 'All priorities', ['High', 'Medium', 'Low'].map((p) => [p, ev.filter((e) => e.priority === p).length]));
+  $('#filters').elements.only.replaceChildren(h('option', { value: '' }, 'Any status'),
+    ...Object.entries(ONLY).map(([v, l]) => h('option', { value: v }, `${l} (${ev.filter(PICKS[v]).length})`)));
   $('#filters').elements.sort.replaceChildren(...Object.entries(SORTS).map(([v, l]) => h('option', { value: v }, l)));
 }
 
@@ -398,6 +419,10 @@ function markPause(paused) {
 
 const clashMark = (e) => clashes.has(e) && h('span.clash', null, icon('clash'), 'Clash');
 
+const newsMark = (e) => [
+  (e.changed || isNew(e)) && h('span.news', null, e.changed ? `Changed: ${[...new Set(e.changed.what.map(([k]) => k))].join(', ')}` : 'New'),
+  stars().has(e.id) && h('span.news', null, icon('star'), 'Shortlist')];
+
 function place(e) {
   return [e.venue, e.city && !(e.venue || '').includes(e.city) && e.city].filter(Boolean).join(', ') || NO_CITY;
 }
@@ -417,7 +442,7 @@ function entry(e) {
       h('h3', null, h('button', { type: 'button', dir: 'auto', 'data-f': 'ev-' + e.key, onclick: () => openEvent(e) }, e.title)),
       h('p.meta', null, h('bdi', null, place(e))),
       // The big date already says a single day, so only longer events repeat it.
-      h('p.meta', null, [e.from === e.to ? hours(e) || 'Time not stated' : whenLine(e), e.more_dates.length && `+${plural(e.more_dates.length, 'more date')}`, e.price_text, hasEnded(e) && 'Ended', e.is_last_seen && 'Last seen earlier'].filter(Boolean).join(' · '), clashMark(e))),
+      h('p.meta', null, [e.from === e.to ? hours(e) || 'Time not stated' : whenLine(e), e.more_dates.length && `+${plural(e.more_dates.length, 'more date')}`, e.price_text, hasEnded(e) && 'Ended', e.is_last_seen && 'Last seen earlier'].filter(Boolean).join(' · '), newsMark(e), clashMark(e))),
     e.is_flagship && h('p.facts', null,
       h('span.until', null, until(e)),
       e.footfall && h('span', null, h('b', null, e.footfall.number.toLocaleString('en')), ' attendance, per organizer'),
@@ -432,14 +457,21 @@ function render() {
   const focus = document.activeElement?.dataset?.f;
   const shown = radar.events.filter(matches).sort(ORDER[state.sort]);
   const total = radar.events.length;
-  const active = ['q', 'city', 'cat', 'src', 'pri', 'flag', 'when'].filter((k) => state[k]);
+  const active = ['q', 'city', 'cat', 'src', 'pri', 'flag', 'only', 'ids', 'when'].filter((k) => state[k]);
 
-  const names = { q: `“${state.q}”`, when: state.when === 'week' ? 'This week' : /^\d{4}-\d{2}$/.test(state.when) ? monthName(state.when) : state.when, flag: 'Flagships', pri: `${state.pri} priority` };
+  const names = { q: `“${state.q}”`, when: state.when === 'week' ? 'This week' : /^\d{4}-\d{2}$/.test(state.when) ? monthName(state.when) : state.when, flag: 'Flagships', pri: `${state.pri} priority`,
+    ids: 'Shared shortlist', only: state.only === 'pitch' ? 'Ready to pitch: 6.0 or more, in person, two weeks away or later, contact stated' : ONLY[state.only] };
   const chips = active.map((k) => [k, names[k] || state[k]]);
   const drop = (k) => () => { set({ [k]: '' }); $('#chips button')?.focus(); };
   $('#count').textContent = active.length ? `${shown.length} of ${total} events` : `${total} events`;
   $('.tally').classList.toggle('on', active.length > 0);
   $('#chips').replaceChildren(...chips.map(([k, name]) => h('button.chip', { type: 'button', 'aria-label': `Remove filter ${name}`, onclick: drop(k) }, h('bdi', null, name), icon('close'))));
+  const saved = stars();
+  const gone = [...saved].filter((id) => !radar.events.some((e) => e.id === id)).length;
+  put($('#picks'), [
+    state.only === 'star' && saved.size > 0 && h('button.link', { type: 'button', onclick: (ev) => copy(location.origin + urlFor({ ids: [...saved].join('.') }), ev.currentTarget) }, 'Copy shortlist link'),
+    state.only === 'star' && gone > 0 && [h('span', null, `${gone} no longer listed: ended, canceled or removed.`), h('button.link', { type: 'button', onclick: () => { keepStars(radar.events.filter((e) => saved.has(e.id)).map((e) => e.id)); render(); } }, 'Forget them')],
+    state.ids && h('button.link', { type: 'button', onclick: () => { keepStars(new Set([...saved, ...shown.map((e) => e.id)])); buildFilters(); set({ ids: '', only: 'star' }); } }, 'Add these to my shortlist')]);
   const keep = new Set(shown);
   for (const [el, events] of spots) {
     const n = events.filter((e) => keep.has(e)).length;
@@ -458,7 +490,7 @@ function render() {
 
   const f = $('#filters').elements;
   f.flag.checked = state.flag === '1';
-  for (const k of ['city', 'cat', 'src', 'pri', 'flag']) f[k].parentElement.classList.toggle('set', Boolean(state[k]));
+  for (const k of ['city', 'cat', 'src', 'pri', 'flag', 'only']) f[k].parentElement.classList.toggle('set', Boolean(state[k]));
 
   const view = $('#view');
   view.className = 'v-' + state.view;
@@ -466,7 +498,7 @@ function render() {
   view.replaceChildren(...(shown.length ? draw(shown) : [h('div.empty', null,
     icon('dome'),
     h('h2', null, 'Clear sky. Nothing matches ', chips.map(([, name], i) => [i ? ' + ' : '', h('bdi', null, name)]), '.'),
-    h('p', null, 'Remove one filter and the radar picks up again.'),
+    h('p', null, state.only === 'star' && !saved.size ? 'Open an event and choose Shortlist to keep it here.' : 'Remove one filter and the radar picks up again.'),
     h('div.acts', null, chips.length > 1 && chips.map(([k, name]) => h('button.btn', { type: 'button', onclick: drop(k) }, 'Without ', h('bdi', null, name))),
       h('button.btn.main', { type: 'button', onclick: clearFilters }, `Show all ${total} events`)))]));
   placeMarker();
@@ -484,7 +516,7 @@ function placeMarker() {
   $('#nav i').style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`;
 }
 
-const clearFilters = () => set({ q: '', city: '', cat: '', src: '', pri: '', flag: '', when: '' });
+const clearFilters = () => set({ q: '', city: '', cat: '', src: '', pri: '', flag: '', only: '', ids: '', when: '' });
 
 function drawCards(list) {
   // Neighbours of the same weight share a grid, so any sort order keeps its real sequence.
@@ -697,6 +729,7 @@ const fact = (label, ...value) => h('div', null, h('dt', null, label), h('dd', n
 function drawEvent(d, e) {
   const counted = radar.events.includes(e);
   const own = clashes.get(e) || [];
+  const outreach = pitchForm(e);
   put(d, [
     h('header', null, h('p.meta', null, `${e.category}${counted ? '' : ', on Horizon'}`), closeButton(d)),
     h('div.top' + (e.is_flagship ? '.flag' : ''), null,
@@ -708,13 +741,18 @@ function drawEvent(d, e) {
       isWeb(e.registration_url) && h('a.btn', { href: e.registration_url, target: '_blank', rel: 'noopener noreferrer' }, 'Register'),
       e.from !== null && h('a.btn', { href: googleCalendar(e), target: '_blank', rel: 'noopener noreferrer' }, 'Google Calendar'),
       e.from !== null && h('button.btn', { type: 'button', onclick: () => download('event.ics', 'text/calendar;charset=utf-8', ics(e)) }, 'Apple Calendar'),
-      h('button.btn', { type: 'button', onclick: (ev) => copy(location.origin + urlFor(DEFAULTS, e.key), ev.currentTarget) }, 'Copy link')),
+      h('button.btn', { type: 'button', onclick: (ev) => copy(location.origin + urlFor(DEFAULTS, e.key), ev.currentTarget) }, 'Copy link'),
+      counted && h('button.btn.star', { type: 'button', 'aria-pressed': stars().has(e.id), onclick: (ev) => star(e, ev.currentTarget) }, icon('star'), 'Shortlist'),
+      e.from !== null && !hasEnded(e) && h('button.btn', { type: 'button', title: 'Copies the pitch and opens Google Calendar with the contacts filled in', onclick: outreach.both }, 'Pitch and calendar')),
     own.length > 0 && h('section.clash-box', null, h('h3', null, icon('clash'), `Clashes in ${e.city}`),
       h('ul', null, own.map((o) => h('li', null, h('button.link', { type: 'button', dir: 'auto', onclick: () => openEvent(o) }, o.title), ` ${range(o.from, o.to)}`)))),
     h('section', null, h('h3', null, 'Why ', h('span.score', null, e.score.toFixed(1))),
       h('div.gauge', { '--s': e.score / 10, 'aria-hidden': 'true' }, h('i'), h('span', null, '8.5')),
       h('ul.reasons', null, e.score_reasons.map((r) => h('li', null, r))),
       h('p.action', null, e.action)),
+    e.changed && h('section', null, h('h3', null, 'Changed'), h('ul', null, e.changed.what.map(([k, was, now]) => h('li', null,
+      `${k[0].toUpperCase() + k.slice(1)} was `, h('bdi', null, k === 'date' ? longDay(dayOf(was)) : was), ', now ', h('b', null, h('bdi', null, k === 'date' ? longDay(dayOf(now)) : now)))),
+    h('li', null, `Noticed ${shortDay(dayOf(e.changed.at))}`))),
     h('section', null, h('h3', null, 'Details'),
       h('dl', null,
         fact('Organizer', e.organizer.name ? h('bdi', null, e.organizer.name) : 'Not stated'),
@@ -731,7 +769,18 @@ function drawEvent(d, e) {
         : h('p.meta', null, 'No contact stated on the event page.'),
       h('p.searches', null, h('span.meta', null, 'Search'), searches(e.organizer.name || e.title))),
     h('section', null, h('h3', null, 'Description'), h('p.desc', { dir: 'auto' }, e.description || 'Not stated')),
-    pitchForm(e)]);
+    outreach.node]);
+}
+
+function star(e, button) {
+  const ids = stars();
+  if (!ids.delete(e.id)) ids.add(e.id);
+  keepStars(ids);
+  const on = stars().has(e.id);
+  button.setAttribute('aria-pressed', on);
+  toast(on ? 'On your shortlist, in this browser' : ids.has(e.id) ? 'This browser does not allow saving' : 'Removed from your shortlist');
+  buildFilters();
+  readUrl();
 }
 
 function pitchForm(e) {
@@ -747,11 +796,7 @@ function pitchForm(e) {
   const form = h('form.pitch', {
     onsubmit: (ev) => {
       ev.preventDefault();
-      const f = Object.fromEntries(new FormData(form));
-      for (const k of ['name', 'email', 'phone']) store.set('pitch.' + k, f[k].trim());
-      text.value = pitch(e, f);
-      text.dir = f.lang === 'ar' ? 'rtl' : 'ltr';
-      result.hidden = false;
+      write();
       result.scrollIntoView({ block: 'nearest' });
     },
   },
@@ -761,7 +806,21 @@ function pitchForm(e) {
   field('name', 'Your name', 'text', 'name'), field('email', 'Email', 'email', 'email'), field('phone', 'Phone (optional)', 'tel', 'tel'),
   h('p.meta', null, 'Your details stay in this browser.'),
   h('button.btn.main', { type: 'submit' }, 'Write pitch'), result);
-  return h('section', null, form);
+  const write = () => {
+    const f = Object.fromEntries(new FormData(form));
+    for (const k of ['name', 'email', 'phone']) store.set('pitch.' + k, f[k].trim());
+    text.value = pitch(e, f);
+    text.dir = f.lang === 'ar' ? 'rtl' : 'ltr';
+    result.hidden = false;
+  };
+  // Without saved details, this takes the reader to the first empty field instead.
+  const both = (ev) => {
+    if (!form.reportValidity()) { toast('Fill in your name and email once. After that it is one click.', 5000); return; }
+    write();
+    copy(text.value, ev.currentTarget);
+    open(googleCalendar(e), '_blank', 'noopener');
+  };
+  return { node: h('section', null, form), both };
 }
 
 function pitch(e, f) {
@@ -795,7 +854,7 @@ function calendarDates(e) {
 function googleCalendar(e) {
   const [a, b] = calendarDates(e);
   return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
-    action: 'TEMPLATE', text: e.title, dates: `${a}/${b}`, location: place(e), details: e.event_url,
+    action: 'TEMPLATE', text: e.title, dates: `${a}/${b}`, location: place(e), details: [e.event_url, ...e.organizer.contacts.map((c) => c.value)].filter(Boolean).join('\n'),
   });
 }
 
@@ -810,6 +869,23 @@ function ics(e) {
 }
 
 /* ---------- sources and display panel ---------- */
+
+// A source that answers but suddenly gives less than half is usually a page that changed its layout.
+const hasDropped = (s) => s.before >= 4 && s.count < s.before / 2;
+const isSick = (s) => s.status === 'Failed' || hasDropped(s);
+
+function sourceRow(s) {
+  const at = (iso) => `${shortDay(dayOf(iso))}, ${clock(iso)}`;
+  const facts = [
+    Number.isFinite(s.before) && s.before !== s.count && `${s.before} in the run before${hasDropped(s) ? ', so check this source' : ''}`,
+    s.status === 'Failed' && s.last_ok && `last read properly ${at(s.last_ok)}`,
+    s.cost && s.cost.seconds > 0 && `${s.cost.seconds.toFixed(1)} s`,
+    s.cost && s.cost.reused > 0 && `${plural(s.cost.reused, 'unchanged page')} not opened again`,
+  ].filter(Boolean).join(' · ');
+  return h('li', null, h('span.status.s-' + (isSick(s) ? 'failed' : s.status.toLowerCase()), null, hasDropped(s) && s.status !== 'Failed' ? 'Dropped' : s.status),
+    h('span', null, s.name), h('b', null, String(s.count)),
+    s.note && h('small', null, s.note.split('\n')[0]), facts && h('small', null, facts));
+}
 
 function setTheme(id) {
   const apply = () => {
@@ -837,9 +913,8 @@ function openPanel() {
       h('button.btn', { type: 'button', onclick: () => exportLeads(leadRows(radar.events)) }, 'Leads CSV'))),
     h('section', null, h('h3', null, 'Sources'),
       h('p.meta', null, `Last run ${shortDay(dayOf(made))}, ${clock(made)} Cairo time${age > 0 ? `, ${plural(age, 'day')} ago` : ''}.`),
-      h('ul.sources', null, radar.sources.map((s) => h('li', null,
-        h('span.status.s-' + s.status.toLowerCase(), null, s.status), h('span', null, s.name), h('b', null, String(s.count)),
-        s.note && h('small', null, s.note))))),
+      h('p.meta', null, `${plural(radar.sources.filter(isSick).length, 'source')} to look at. Events from a failed source stay listed for 7 days.`),
+      h('ul.sources', null, [...radar.sources].sort((a, b) => isSick(b) - isSick(a)).map(sourceRow))),
     radar.review.length > 0 && h('section', null, h('h3', null, 'To review, not counted'),
       h('ul', null, radar.review.map((r) => h('li', null, out(r.url || r.event_url, r.title || r.url))))),
     h('section', null, h('h3', null, 'Team tools'), h('div.acts', null, h('button.btn', { type: 'button', onclick: () => openTeam() }, 'Add an event')))]);
@@ -901,7 +976,7 @@ async function scrapeNow() {
   show('Starting');
   try {
     const { run, joined } = await ask('scrape');
-    toast(joined ? 'A run is already in progress. Following it.' : 'Started. Reading every source politely takes about six minutes.', 6000);
+    toast(joined ? 'A run is already in progress. Following it.' : 'Started. The button shows each step until the new list is live.', 6000);
     const data = await follow(run, show);
     const failed = data.sources.filter((s) => s.status === 'Failed').map((s) => s.name.replace('Official: ', ''));
     toast(`Done: ${plural(data.events.length, 'event')}, ${data.run.new} new, ${data.run.removed} removed.${failed.length ? ` Failed: ${failed.join(', ')}.` : ''}`, 9000);
@@ -914,6 +989,16 @@ async function scrapeNow() {
     show('Scrape now');
   }
 }
+
+const google = (q) => 'https://www.google.com/search?tbs=qdr:m&q=' + encodeURIComponent(q);
+const SOCIAL = [
+  ['Facebook events: student events in Egypt', 'https://www.facebook.com/events/search/?q=' + encodeURIComponent('student Egypt')],
+  ['Facebook events: ملتقى توظيف', 'https://www.facebook.com/events/search/?q=' + encodeURIComponent('ملتقى توظيف')],
+  ['Facebook events: hackathon in Cairo', 'https://www.facebook.com/events/search/?q=' + encodeURIComponent('hackathon Cairo')],
+  ['Instagram posts, last month: university events', google('site:instagram.com (summit OR conference OR "career fair" OR hackathon) (Cairo OR Egypt) university')],
+  ['Instagram posts, last month: in Arabic', google('site:instagram.com (مؤتمر OR ملتقى OR معرض OR هاكاثون) (جامعة OR طلاب) مصر')],
+  ['Facebook posts, last month: call for partners', google('site:facebook.com ("call for partners" OR "call for sponsors" OR exhibitors) students Egypt')],
+];
 
 function openTeam(clip) {
   $('#palette').close();
@@ -935,12 +1020,16 @@ function openTeam(clip) {
   } else {
     put(d, [top('Team tools'),
       h('section', null, addForm(clip)),
-      h('section', null, h('h3', null, 'Clip from Facebook'),
-        h('p.meta', null, 'Drag this to your bookmarks bar. On a Facebook event page, click it and the form above opens filled in.'),
+      h('section', null, h('h3', null, 'Clip from any page'),
+        h('p.meta', null, 'Drag this to your bookmarks bar. Click it on a Facebook event, an Instagram post or any event page, and the form above opens with what that page states. Select text first to use it as the description.'),
         h('div.acts', null, h('a.btn', {
           href: `javascript:${encodeURIComponent(`(${radarClip})(${JSON.stringify(location.origin + location.pathname)})`)}`,
           onclick: (ev) => { ev.preventDefault(); toast('Drag it to the bookmarks bar instead of clicking it.'); },
-        }, 'Clip to RADAR'))),
+        }, 'Clip to RADAR')),
+        h('p.meta', null, 'On Android, install this site from the Chrome menu. RADAR then appears in the Share list of other apps.')),
+      h('section', null, h('h3', null, 'Look on social media'),
+        h('p.meta', null, 'These searches open in a new tab, with your own account where one is needed. Clip what you find.'),
+        h('ul', null, SOCIAL.map(([label, url]) => h('li', null, out(url, label))))),
       h('section', null, h('h3', null, 'This device'), h('p.meta', null, 'The passcode is saved in this browser.'),
         h('div.acts', null, h('button.btn', { type: 'button', onclick: () => { store.set('passcode', ''); openTeam(); } }, 'Forget passcode')))]);
   }
@@ -1008,6 +1097,9 @@ function readClip() {
   if (!c || typeof c !== 'object') { toast('That clip could not be read. Open the event and click the bookmark again.', 6000); return; }
   const text = (v, limit) => (typeof v === 'string' ? v.slice(0, limit) : '');
   const cairo = (v) => {
+    // Without an offset the page states local time, and without a time it states none.
+    const plain = text(v, 40).match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?$/);
+    if (plain) return [plain[1], plain[2] || ''];
     const d = new Date(text(v, 40) || NaN);
     return Number.isNaN(+d) ? ['', ''] : new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' }).format(d).split(' ');
   };
@@ -1020,12 +1112,28 @@ function readClip() {
   [clip.end_day, clip.end_time] = cairo(c.end);
   const missing = [['title', 'title'], ['start_day', 'start'], ['place', 'venue'], ['address', 'address'], ['organizer', 'organizer'], ['description', 'description']]
     .filter(([k]) => !clip[k]).map(([, l]) => l);
+  const from = /(^|\.)facebook\.com$/.test(host(clip.url)) ? 'Facebook' : isWeb(clip.url) ? host(clip.url) : 'The page';
   clip.notes = [
-    c.is_canceled === true && 'Facebook marks this event as canceled.',
-    clip.when_text && `Facebook shows: ${clip.when_text}. Compare it with the Cairo time below.`,
-    missing.length && `Missing: ${missing.join(', ')}. Refresh the Facebook page and clip again, or fill them in yourself.`,
+    c.is_canceled === true && `${from} marks this event as canceled.`,
+    c.found > 1 && `That page lists ${plural(Number(c.found) || 0, 'event')}. Open the one you want and clip it, or fill in the date yourself.`,
+    clip.when_text && `${from} shows: ${clip.when_text}. Compare it with the Cairo time below.`,
+    missing.length && `${from} did not give: ${missing.join(', ')}. ${from === 'Facebook' ? 'Refresh it and clip again, or fill' : 'Fill'} them in from what the organizer wrote.`,
   ].filter(Boolean);
   openTeam(clip);
+}
+
+// Android's Share list opens this page with the shared text in the address. Same rule: plain text, visible fields, nothing sent.
+function readShare() {
+  const p = new URLSearchParams(location.search);
+  const [title, text, url] = ['share_title', 'share_text', 'share_url'].map((k) => (p.get(k) || '').trim());
+  if (!title && !text && !url) return;
+  history.replaceState(null, '', urlFor(state));
+  const link = (`${url} ${text}`.match(/https:\/\/[^\s"<>]+/) || [''])[0];
+  const rest = text.replace(link, '').trim();
+  openTeam({
+    title: title.slice(0, 200), url: link.slice(0, 500), description: rest.slice(0, 1500),
+    notes: [`Shared from ${link ? host(link) : 'another app'}. ${link ? '' : 'No https link came with it. '}Add the date and place from what the organizer wrote.`],
+  });
 }
 
 /* ---------- Ctrl+K ---------- */
@@ -1039,6 +1147,7 @@ function paletteResults(q) {
     ...Object.entries(VIEWS).map(([id, l]) => [`${l} view`, () => set({ view: id }, state.view !== id)]),
     ...Object.entries(THEMES).map(([id, l]) => [`${l} theme`, () => setTheme(id)]),
     ['Sources and downloads', openPanel],
+    ...Object.entries(ONLY).map(([id, l]) => [l, () => set({ only: id })]),
     ['Scrape now', scrapeNow],
     ['Add an event', () => openTeam()],
     ['Clear filters', clearFilters],
@@ -1120,4 +1229,4 @@ $('#drawer').addEventListener('close', (ev) => {
 });
 addEventListener('popstate', () => { leaving = false; if (radar) { readUrl(); syncDrawer(); } });
 
-load().then(() => radar && readClip());
+load().then(() => { if (radar) { readClip(); readShare(); } });

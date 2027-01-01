@@ -81,4 +81,23 @@ async function call(body, method = 'POST') {
   assert.equal(r.headers['Cache-Control'], 'no-store');
   assert.ok(!JSON.stringify([errors, r.body]).includes('tok-secret') && !errors.join().includes(GOOD), 'secrets stay out of logs and answers');
   console.log('api: all checks passed');
+
+  // site/clipper.js runs as a bookmark on pages we do not control, so it gets stand-in pages here.
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../site/clipper.js'), 'utf8');
+  const clip = (href, blocks) => {
+    const at = new URL(href);
+    const page = { location: { href, hostname: at.hostname, pathname: at.pathname }, open() {}, alert() {}, getSelection: () => '',
+      document: { title: 'Page', querySelector: () => null, querySelectorAll: (s) => blocks.filter(([type]) => s.includes(type)).map(([, data]) => ({ textContent: JSON.stringify(data) })) } };
+    return new Function(...Object.keys(page), `${source}; return radarClip('https://radar.test/')`)(...Object.values(page));
+  };
+  const one = { '@type': 'Event', name: 'Fair', startDate: '2027-02-10' };
+  const fb = [['application/json', { id: '1234567890', name: 'On Facebook', start_timestamp: 1801900800 }]];
+  assert.equal(clip('https://www.facebook.com/events/1234567890/', fb).title, 'On Facebook');
+  assert.equal(clip('https://www.facebook.com/events/', []), null, 'a list of events is not one event');
+  r = clip('https://x.test/e?id=4&utm_source=a#b', [['ld+json', one]]);
+  assert.deepEqual([r.title, r.start, r.url, r.found], ['Fair', '2027-02-10', 'https://x.test/e?id=4', 1]);
+  r = clip('https://x.test/list', [['ld+json', [one, { ...one, name: 'Other' }]]]);
+  assert.deepEqual([r.start, r.found], [null, 2], 'never guesses which event on a list page');
+  assert.equal(clip('https://www.instagram.com/p/abc/', []).title, null, 'a caption is not a title');
+  console.log('clipper: all checks passed');
 })().catch((e) => { console.log(e); process.exit(1); });

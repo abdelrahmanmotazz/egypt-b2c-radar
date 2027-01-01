@@ -1,4 +1,4 @@
-"""python -m radar.digest : email the events that are new in this dataset and score 8.5 or more. None: no email."""
+"""python -m radar.digest : email the events scoring 8.5 or more that are new, or moved, in this dataset. None: no email."""
 import json
 import os
 import smtplib
@@ -15,15 +15,21 @@ LEAST = 8.5
 def compose(data, site_url):
     """The email for this dataset, or None when it has nothing new and strong."""
     new = set(data["run"]["new_ids"])
-    events = [e for e in data["events"] if e["id"] in new and e["score"] >= LEAST]
-    if not events:
+    strong = [e for e in data["events"] if e["score"] >= LEAST]
+    events = [e for e in strong if e["id"] in new]
+    moved = [e for e in strong if e["id"] in data["run"].get("changed_ids", ())]
+    if not events and not moved:
         return None
     mail = EmailMessage()
-    mail["Subject"] = f"Egypt B2C RADAR: {len(events)} new event{'s' * (len(events) > 1)} scoring {LEAST}+"
+    parts = [f"{len(events)} new event{'s' * (len(events) > 1)}"] * bool(events) + [f"{len(moved)} changed"] * bool(moved)
+    mail["Subject"] = f"Egypt B2C RADAR: {' and '.join(parts)} scoring {LEAST}+"
     lines = []
     for e in events:
         when = e["start"][:10] + (f" to {e['end'][:10]}" if e["end"] and e["end"][:10] != e["start"][:10] else "")
         lines.append(f"{e['score']:.1f}  {e['title']}\n{when}, {e['city'] or 'city not stated'}\n{e['action']}\n{e['event_url']}\n")
+    for e in moved:
+        what = "; ".join(f"{field} was {before}, now {now}" for field, before, now in e["changed"]["what"])
+        lines.append(f"Changed: {e['title']}\n{what}\n{e['event_url']}\n")
     mail.set_content("\n".join([*lines, f"All events: {site_url}"]))
     return mail
 

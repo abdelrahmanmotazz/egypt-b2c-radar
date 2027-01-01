@@ -1,0 +1,26 @@
+{
+  "luma": [
+    "https://luma.com/startup-gate",
+    "https://luma.com/spacexai-egypt",
+    "https://luma.com/n8n-events"
+  ],
+  "instagram": [
+    {"username": "techne.me", "found_on": "https://technesummit.com/2027"},
+    {"username": "auccareercenter", "found_on": "https://careercenter.aucegypt.edu/employment-fair"},
+    {"username": "enactusegypt", "found_on": "https://enactusegypt.org/"},
+    {"username": "edugate.eg", "found_on": "https://edugate-eg.com/"},
+    {"username": "egyptenergyshow", "found_on": "https://www.egypes.com/features/young-professionals/"},
+    {"username": "aiesecegypt", "found_on": "web search, 1 Jan 2027"},
+    {"username": "ieee.sac.eg", "found_on": "web search, 1 Jan 2027"},
+    {"username": "ieee_eui", "found_on": "web search, 1 Jan 2027"},
+    {"username": "ieee_ejust", "found_on": "web search, 1 Jan 2027"},
+    {"username": "enactuscairo_", "found_on": "web search, 1 Jan 2027"},
+    {"username": "riseupsummit", "found_on": "web search, 1 Jan 2027"},
+    {"username": "tiec_egypt", "found_on": "web search, 1 Jan 2027"},
+    {"username": "injazegypt", "found_on": "web search, 1 Jan 2027"},
+    {"username": "egyptinnovate", "found_on": "web search, 1 Jan 2027"},
+    {"username": "startupfactoryegy", "found_on": "web search, 1 Jan 2027"},
+    {"username": "cucairo", "found_on": "web search, 1 Jan 2027"},
+    {"username": "ain_shams_university_official_", "found_on": "web search, 1 Jan 2027"}
+  ]
+}

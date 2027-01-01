@@ -2,10 +2,14 @@
 
 A raw event is a dict of what the page states. Anything the page does not state is None.
 """
+import gzip
+import hashlib
 import json
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
@@ -16,6 +20,8 @@ from . import clean
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 SITE = DATA.parent / "site"
+PAGES = DATA.parent / ".cache" / "pages.json.gz"  # pages kept between runs; never published
+POSTS = PAGES.parent / "instagram.json"  # written by radar/instagram.py just before this runs
 # Two honest names for the same reader. Some firewalls drop one form, some the other.
 AGENTS = ("event-reader/1.0", "Mozilla/5.0 (compatible; event-reader/1.0)")
 
@@ -58,7 +64,7 @@ def robots_allow(rules, url):
     return best[1]
 
 
-LOG = threading.local()  # each source runs in its own thread and gets its own list of attempts
+LOG = threading.local()  # each source runs in its own thread and gets its own list of attempts and its own meter
 
 
 def note(url, how, outcome):
@@ -66,70 +72,172 @@ def note(url, how, outcome):
         LOG.rows.append({"time": clean.now().isoformat(timespec="seconds"), "url": url, "how": how, "outcome": outcome[:160]})
 
 
+def count(what, n=1):
+    if hasattr(LOG, "meter"):
+        LOG.meter[what] = LOG.meter.get(what, 0) + n
+
+
+def spread(work, items, workers=4):
+    """work(item) for each item, several at once, results in order. Web decides how fast each site is asked."""
+    log = dict(LOG.__dict__)
+    with ThreadPoolExecutor(workers, initializer=lambda: LOG.__dict__.update(log)) as pool:
+        return list(pool.map(work, items))
+
+
+class Saved:
+    """Pages read in earlier runs: {url: {at, final, html, mark, etag, modified}}, and hosts that were dead."""
+
+    def __init__(self, path=None):
+        self.path, self.pages, self.dead = path, {}, {}
+        try:
+            data = json.loads(gzip.decompress(path.read_bytes())) if path else {}
+            self.pages, self.dead = data["pages"], data["dead"]
+        except (OSError, EOFError, ValueError, KeyError, TypeError):
+            pass  # none yet, or damaged: every page is simply read again
+
+    def age(self, url):
+        """Hours since this page was read."""
+        return (clean.now() - datetime.fromisoformat(self.pages[url]["at"])) / timedelta(hours=1)
+
+    def write(self):
+        """One write for the whole run."""
+        keep = {u: p for u, p in self.pages.items() if self.age(u) < 7 * 24}
+        self.path.parent.mkdir(exist_ok=True)
+        self.path.write_bytes(gzip.compress(json.dumps({"pages": keep, "dead": self.dead}).encode(), 6))
+
+
+DAILY = 20  # hours: a page that is read on the first run of a day and reused on the second
+
+
+def keep_for(url):
+    """Hours an event page is reused while its row in the list stays the same: 24 to 60, spread out so that
+    they do not all fall due in one run."""
+    return 24 + int(hashlib.sha256(url.encode()).hexdigest(), 16) % 37
+
+
+def mark(start, *row):
+    """Fingerprint of an event's row in a list. None, which means always open the page, when it starts within 3 days."""
+    try:
+        if clean.day(clean.when(start)[0]) <= clean.now().date() + timedelta(days=3):
+            return None
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return hashlib.sha256(json.dumps([start, *row], sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 class Web:
-    """One polite client: checks robots.txt, waits between requests to a host, caches pages, retries."""
+    """One polite client: checks robots.txt, spaces out the requests to each host, reuses pages, retries."""
 
-    def __init__(self, pause=time.sleep):
-        self.client = httpx.Client(headers={"Accept-Language": "en"}, timeout=httpx.Timeout(20, connect=10))
+    def __init__(self, pause=time.sleep, saved=None):
+        self.client = httpx.Client(headers={"Accept-Language": "en"}, timeout=httpx.Timeout(20, connect=5))
         self.hosts, self.cache, self.guard, self.pause = {}, {}, threading.Lock(), pause
+        self.saved = saved or Saved()
 
-    def get(self, url):
-        """Return (final_url, html)."""
+    def get(self, url, mark=None, hours=0):
+        """Return (final_url, html). A copy younger than `hours` is reused if it was saved under the same mark."""
         url = url.split("#")[0]
         if url in self.cache:
             return self.cache[url]
+        old = self.saved.pages.get(url)
+        if old and old["mark"] == mark and self.saved.age(url) < hours:
+            count("reused")
+            self.cache[url] = self.cache[old["final"]] = (old["final"], old["html"])
+            return self.cache[url]
         asked = url
         for _ in range(6):
-            r = self._one(url)
-            if not r.is_redirect:
+            r = self._one(url, old if old and old["final"] == url else None)
+            if r.status_code == 304 or not r.is_redirect:
                 break
             url = urljoin(url, r.headers["location"])
         if r.status_code in (401, 403, 405, 429):  # 405 is how Eventbrite turns servers away
             raise Blocked(f"HTTP {r.status_code} from {urlsplit(url).hostname}")
-        r.raise_for_status()
-        self.cache[asked] = (url, r.text)
+        if r.status_code == 304:
+            html = old["html"]
+        else:
+            r.raise_for_status()
+            html = r.text
+        self.cache[asked] = self.cache[url] = (url, html)
+        tags = {"etag": r.headers.get("etag"), "modified": r.headers.get("last-modified")}
+        if hours or any(tags.values()):  # otherwise the copy could never be used again
+            self.saved.pages[asked] = {"at": clean.now().isoformat(timespec="seconds"), "final": url, "html": html, "mark": mark, **tags}
         return self.cache[asked]
 
-    def _one(self, url):
+    def checked_at(self, url):
+        """When this page was really read: earlier than now if a saved copy was used."""
+        page = self.saved.pages.get(url.split("#")[0])
+        return page and page["at"][:16] + page["at"][19:]
+
+    def _one(self, url, old=None):
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https"):
             raise ValueError("not a web link")
         with self.guard:
-            host = self.hosts.setdefault(parts.netloc, {"lock": threading.Lock(), "next": 0.0, "agent": AGENTS[0]})
+            host = self.hosts.setdefault(parts.netloc, {"lock": threading.Lock(), "next": 0.0, "agent": AGENTS[0], "name": parts.netloc})
         with host["lock"]:
+            if "rules" not in host and "dead" not in host:
+                host["rules"], host["delay"] = parse_robots(self._robots(f"{parts.scheme}://{parts.netloc}/robots.txt", host))
+                # A site that states its own pace gets one request at a time. Others: two open, starting a second apart.
+                host["open"] = threading.Semaphore(1 if host["delay"] > 1 else 2)
             if "dead" in host:
                 raise host["dead"]
-            if "rules" not in host:
-                r = self._try(f"{parts.scheme}://{parts.netloc}/robots.txt", host, follow_redirects=True)
-                if r.status_code >= 500:
-                    r.raise_for_status()
-                host["rules"], host["delay"] = parse_robots(r.text if r.status_code == 200 else "")
-            if not robots_allow(host["rules"], url):
-                note(url, "robots.txt", "not allowed, not opened")
-                raise Blocked(f"robots.txt disallows {parts.path}")
-            self.pause(max(0, host["next"] - time.monotonic()))
+        if not robots_allow(host["rules"], url):
+            note(url, "robots.txt", "not allowed, not opened")
+            raise Blocked(f"robots.txt disallows {parts.path}")
+        with host["open"]:
+            with host["lock"]:
+                if "dead" in host:
+                    raise host["dead"]
+                wait = max(0, host["next"] - time.monotonic())
+                host["next"] = time.monotonic() + wait + host["delay"]
+            self.pause(wait)
+            tags = {"If-None-Match": old["etag"], "If-Modified-Since": old["modified"]} if old else {}
             try:
-                return self._try(url, host)
+                r = self._try(url, host, {k: v for k, v in tags.items() if v})
             finally:
-                host["next"] = time.monotonic() + host["delay"]
+                if host["delay"] > 1:
+                    host["next"] = time.monotonic() + host["delay"]
+        if r.status_code in (401, 403, 405, 429):
+            # A refusal may be about one page (401, 403) or the whole site: after the second one, or a 405 or 429,
+            # nothing more is asked of this host in this run.
+            host["refused"] = host.get("refused", 0) + (1 if r.status_code < 405 else 2)
+            if host["refused"] > 1:
+                host["dead"] = Blocked(f"HTTP {r.status_code} from {parts.hostname}")
+        return r
 
-    def _try(self, url, host, **options):
+    def _robots(self, url, host):
+        """robots.txt, read at most once a day; the standard allows 24 hours."""
+        old = self.saved.pages.get(url)
+        if old and self.saved.age(url) < DAILY:
+            return old["html"]
+        r = self._try(url, host, follow_redirects=True)
+        if r.status_code >= 500:
+            r.raise_for_status()
+        text = r.text if r.status_code == 200 else ""
+        self.saved.pages[url] = {"at": clean.now().isoformat(timespec="seconds"), "final": url, "html": text, "mark": None,
+                                 "etag": None, "modified": None}
+        return text
+
+    def _try(self, url, host, tags=None, **options):
         """Three tries with growing waits, the last under our other name.
 
         Only dropped connections and server errors are retried. A refusal (robots.txt, 401, 403, 405, 429)
-        is an answer: it is never argued with under another name.
+        is an answer: it is never argued with under another name. A host that could not be reached in the
+        last run either gets one try, so a dead site does not hold up everyone else.
         """
-        for wait, agent in ((0, host["agent"]), (3, host["agent"]), (8, next(a for a in AGENTS if a != host["agent"]))):
+        tries = ((0, host["agent"]), (3, host["agent"]), (8, next(a for a in AGENTS if a != host["agent"])))
+        for wait, agent in tries[:1] if host["name"] in self.saved.dead else tries:
             self.pause(wait)
             how = f"as {agent}" + (f", after {wait}s" if wait else "")
             try:
-                r = self.client.get(url, headers={"User-Agent": agent}, **options)
+                r = self.client.get(url, headers={"User-Agent": agent, **(tags or {})}, **options)
             except httpx.TransportError as e:
                 error = e
                 note(url, how, f"{type(e).__name__}: {e}")
                 continue
             error = None
-            note(url, how, "OK" if r.status_code < 400 else f"HTTP {r.status_code}")
+            count("bytes", r.num_bytes_downloaded)
+            self.saved.dead.pop(host["name"], None)
+            note(url, how + (", unchanged" if r.status_code == 304 else ""), "OK" if r.status_code < 400 else f"HTTP {r.status_code}")
             if r.status_code < 500:
                 host["agent"] = agent
                 return r
@@ -137,6 +245,7 @@ class Web:
             return r
         if isinstance(error, (httpx.ConnectError, httpx.ConnectTimeout)):
             host["dead"] = error  # do not wait again for every other page of this host
+            self.saved.dead[host["name"]] = clean.now().isoformat(timespec="seconds")
         raise error
 
 
@@ -242,37 +351,55 @@ def from_ld(ld, url, source):
     }
 
 
-def open_events(web, source, found, drops):
+def read_all(web, urls, marks=None, hours=0):
+    """[(url, (final_url, html) or the error)]. marks: {url: fingerprint of the event's row in the list};
+    while the row is the same as last time, the page saved then is used."""
+    marks = marks or {}
+
+    def one(url):
+        try:
+            return web.get(url, marks.get(url), keep_for(url) if marks.get(url) else hours)
+        except (httpx.HTTPError, Blocked) as e:
+            return e
+
+    return list(zip(urls, spread(one, urls)))
+
+
+def open_events(web, source, found, drops, marks=None):
     """Open each event page; keep it only if the page's own event has a matching title.
 
-    found: {url: listing title, or listing text that must contain the title}.
+    found: {url: listing title, or listing text that must contain the title; None if the list prints no title}.
     """
     events, errors = [], 0
-    for url, listed in found.items():
-        try:
-            final, html = web.get(url)
-        except (httpx.HTTPError, Blocked) as e:
+    for url, page in read_all(web, found, marks):
+        listed = found[url]
+        if isinstance(page, Exception):
             errors += 1
-            drops.append((source, listed[:80], why(e), url))
+            drops.append((source, (listed or url)[:80], why(page), url))
             continue
-        on_page = [e for e in ld_events(soup_of(html)) if clean.similar(e["name"], listed)]
+        on_page = [e for e in ld_events(soup_of(page[1])) if listed is None or clean.similar(e["name"], listed)]
         if on_page:
-            events.append(from_ld(on_page[0], final, source))
+            events.append({**from_ld(on_page[0], page[0], source), "checked_at": web.checked_at(url)})
         else:
-            drops.append((source, listed[:80], "event page title does not match", url))
+            drops.append((source, (listed or url)[:80], "event page title does not match", url))
     if found and errors == len(found):
         raise RuntimeError("no event page could be opened")
     return events
 
 
+def ld_mark(e):
+    """Fingerprint of a structured event in a list."""
+    return mark(e.get("startDate"), e.get("name"), e.get("endDate"), e.get("eventStatus"), plain(e.get("location")) or json.dumps(e.get("location"), sort_keys=True))
+
+
 # ---------- sources ----------
 
 def known(source):
-    """{link: title} of this source's events in the last dataset. Search pages show a changing selection,
-    so an event missing from them is opened again before it is let go."""
+    """{link: title} of this source's events in the last dataset that are not over. Search pages show a changing
+    selection, so an event missing from them is opened again before it is let go."""
     saved = SITE / "events.json"
     rows = json.loads(saved.read_text(encoding="utf-8"))["events"] if saved.exists() else []
-    return {s["url"]: e["title"] for e in rows for s in e["sources"] if s["name"] == source}
+    return {s["url"]: e["title"] for e in rows for s in e["sources"] if s["name"] == source and clean.timing(e)[3] is None}
 
 
 EVENTBRITE_WORDS = ["events", "student", "university", "career-fair", "hackathon", "conference", "workshop",
@@ -280,9 +407,8 @@ EVENTBRITE_WORDS = ["events", "student", "university", "career-fair", "hackathon
 
 
 def eventbrite(web):
-    found, drops, seen = {}, [], set()
-    for word in EVENTBRITE_WORDS:
-        _, html = web.get(f"https://www.eventbrite.com/d/egypt/{word}/")
+    found, drops, seen, marks = {}, [], set(), {}
+    for _, html in spread(web.get, [f"https://www.eventbrite.com/d/egypt/{word}/" for word in EVENTBRITE_WORDS]):
         for e in ld_events(soup_of(html)):
             url = clean.canonical(str(e.get("url")))
             if url in seen:
@@ -294,47 +420,81 @@ def eventbrite(web):
             if reason:
                 drops.append(("Eventbrite", e["name"], reason, url))
             else:
-                found[url] = e["name"]
+                found[url], marks[url] = e["name"], ld_mark(e)
     if not seen:
         raise RuntimeError("listing pages held no structured events; layout may have changed")
-    return open_events(web, "Eventbrite", known("Eventbrite") | found, drops), drops
+    return open_events(web, "Eventbrite", known("Eventbrite") | found, drops, marks), drops
 
 
 def meetup(web):
-    found, drops = {}, []
-    for city in ("cairo", "alexandria"):
-        _, html = web.get(f"https://www.meetup.com/find/eg--{city}/")
+    found, drops, marks, listed = {}, [], {}, 0
+    pages = [page for _, page in read_all(web, [f"https://www.meetup.com/find/eg--{p}/" for p in ("cairo", "cairo/technology", "alexandria")])]
+    errors = [page for page in pages if isinstance(page, Exception)]
+    # Events on a list that did not open are still opened through known(), so one missing list is not a failure.
+    if len(errors) == len(pages) or any(isinstance(e, Blocked) for e in errors):
+        raise errors[0]
+    for _, html in (page for page in pages if not isinstance(page, Exception)):
         for e in ld_events(soup_of(html)):
-            found[clean.canonical(str(e.get("url")))] = e["name"]
-    if not found:
+            listed += 1
+            url = clean.canonical(str(e.get("url")))
+            reason = clean.reject(from_ld(e, url, "Meetup"))
+            if reason:  # the search mixes in online meetups from abroad; the row itself rules them out
+                drops.append(("Meetup", e["name"], reason, url))
+            else:
+                found[url], marks[url] = e["name"], ld_mark(e)
+    if not listed:
         raise RuntimeError("listing pages held no structured events; layout may have changed")
-    return open_events(web, "Meetup", known("Meetup") | found, drops), drops
+    return open_events(web, "Meetup", known("Meetup") | found, drops, marks), drops
+
+
+def luma(web):
+    """Public calendar pages of Egyptian communities on Luma. Each lists its coming events as structured data."""
+    calendars = social()["luma"]
+    found, drops, marks, failed = {}, [], {}, []
+    for calendar, page in read_all(web, calendars):
+        if isinstance(page, Exception):
+            failed.append(page)
+            drops.append(("Luma", calendar, "calendar " + why(page), calendar))
+            continue
+        for e in ld_events(soup_of(page[1])):
+            url = clean.canonical(str(e.get("url")))
+            reason = clean.reject(from_ld(e, url, "Luma"))
+            if reason:
+                drops.append(("Luma", e["name"], reason, url))
+            else:
+                found[url], marks[url] = e["name"], ld_mark(e)
+    if calendars and len(failed) == len(calendars):
+        raise failed[0]
+    return open_events(web, "Luma", known("Luma") | found, drops, marks), drops
 
 
 def ticketsmarche(web):
-    base, kinds, drops, events = "https://www.ticketsmarche.com", {}, [], []
+    base, kinds, marks, drops, events = "https://www.ticketsmarche.com", {}, {}, [], []
     _, home = web.get(base + "/")
     home = soup_of(home)
     pages = [(None, home)]
-    for path in sorted({a["href"] for a in home.select('a[href^="/category/"]')}):
-        _, html = web.get(base + path)
+    paths = sorted({a["href"] for a in home.select('a[href^="/category/"]')})
+    for _, html in spread(web.get, [base + path for path in paths]):
         page = soup_of(html)
         pages.append((page.title.get_text().split("|")[0].strip(), page))
     for kind, page in pages:
         for a in page.select('a[href^="/event/"]'):
             url = base + a["href"].split("#")[0]
             kinds[url] = kinds.get(url) or kind
+            name, when = a.select_one(".event-name"), a.select_one(".event-date")
+            if name and when:
+                when = when.get_text(" ", strip=True)
+                days = clean.find_dates(when, yearless=True)
+                marks[url] = mark(days[0]["days"][0] if days else None, " ".join(a.get_text(" ").split()))
     if not kinds:
         raise RuntimeError("no event links found; layout may have changed")
-    for url, kind in kinds.items():
-        try:
-            final, html = web.get(url)
-        except (httpx.HTTPError, Blocked) as e:
-            drops.append(("TicketsMarche", url, why(e), url))
+    for url, got in read_all(web, kinds, marks):
+        if isinstance(got, Exception):
+            drops.append(("TicketsMarche", url, why(got), url))
             continue
-        raw = ticketsmarche_event(html, final, kind)
+        raw = ticketsmarche_event(got[1], got[0], kinds[url])
         if raw:
-            events.append(raw)
+            events.append({**raw, "checked_at": web.checked_at(url)})
         else:
             drops.append(("TicketsMarche", url, "no title or readable date", url))
     if not events:
@@ -377,32 +537,38 @@ def ticketsmarche_event(html, url, kind):
 
 
 def tedx(web):
-    """TED's worldwide TEDx list has no country filter, but it is in date order."""
-    events, drops, last = [], [], clean.window()[1].isoformat()
-    for n in range(1, 60):
-        _, html = web.get(f"https://www.ted.com/tedx/events?page={n}")
-        data = soup_of(html).find("script", id="__NEXT_DATA__")
-        rows = json.loads(data.string)["props"]["pageProps"]["directory"]["events"] if data else []
-        if not rows:
-            if n == 1:
+    """TED's worldwide TEDx list has no country filter, but it is in date order. It changes slowly and is
+    about 40 pages long, so each page is read once a day."""
+    found, drops, marks, events, events_read, last = {}, [], {}, [], 0, clean.window()[1].isoformat()
+    for n in range(1, 60, 2):
+        done = False
+        for _, page in read_all(web, [f"https://www.ted.com/tedx/events?page={i}" for i in (n, n + 1)], hours=DAILY):
+            if done:
+                break  # the second page of a pair may lie beyond our six months
+            if isinstance(page, Exception):
+                raise page
+            data = soup_of(page[1]).find("script", id="__NEXT_DATA__")
+            rows = json.loads(data.string)["props"]["pageProps"]["directory"]["events"] if data else []
+            if not rows and n == 1 and not events_read:
                 raise RuntimeError("list page held no events; layout may have changed")
+            events_read += len(rows)
+            for e in rows:
+                if (e["venue"] or {}).get("countryName") == "Egypt":
+                    url = f"https://www.ted.com/tedx/events/{e['id']}"
+                    found[url], marks[url] = e["title"], mark(e["beginAt"], e)
+            done = not rows or rows[0]["beginAt"][:10] > last
+        if done:
             break
-        for e in rows:
-            if (e["venue"] or {}).get("countryName") != "Egypt":
-                continue
-            url = f"https://www.ted.com/tedx/events/{e['id']}"
-            try:
-                _, html = web.get(url)
-            except (httpx.HTTPError, Blocked) as err:
-                drops.append(("TEDx", e["title"], why(err), url))
-                continue
-            raw = tedx_event(html, url)
-            if raw and clean.similar(raw["title"], e["title"]):
-                events.append(raw)
-            else:
-                drops.append(("TEDx", e["title"], "event page title does not match", url))
-        if rows[0]["beginAt"][:10] > last:
-            break
+    for url, got in read_all(web, found, marks):
+        title = found[url]
+        if isinstance(got, Exception):
+            drops.append(("TEDx", title, why(got), url))
+            continue
+        raw = tedx_event(got[1], url)
+        if raw and clean.similar(raw["title"], title):
+            events.append({**raw, "checked_at": web.checked_at(url)})
+        else:
+            drops.append(("TEDx", title, "event page title does not match", url))
     return events, drops
 
 
@@ -425,13 +591,53 @@ def tedx_event(html, url):
 
 
 def gdg(web):
-    _, html = web.get("https://gdg.community.dev/chapters/")
+    _, html = web.get("https://gdg.community.dev/chapters/", hours=DAILY)
     chapters = sorted(set(re.findall(
         r'"url": "(https://gdg\.community\.dev/[^"]+)", "city": "[^"]*", "city_name": "[^"]*", "country": "Egypt"',
         html)))
     if not chapters:
         raise RuntimeError("no Egyptian chapters found; layout may have changed")
-    found, drops, failed = {}, [], 0
+    drops, marks = [], {}
+    try:
+        found, marks = gdg_sitemap(web, chapters)
+    except (httpx.HTTPError, Blocked, LookupError) as e:
+        note("https://gdg.community.dev/sitemap.xml", "sitemap", f"not usable ({type(e).__name__}); chapter pages read instead")
+        found = gdg_chapters(web, chapters, drops)
+    # Our dataset stores links without the last slash; the site redirects those.
+    events = open_events(web, "GDG", {url + "/": title for url, title in known("GDG").items()} | found, drops, marks)
+    for e in events:  # the page credits Google as organizer; the chapter is in the page heading
+        e["organizer"] = gdg_chapter(web.get(e["url"])[1]) or e["organizer"]
+    return events, drops
+
+
+def gdg_sitemap(web, chapters):
+    """({event link: None}, marks) from the site's own monthly event lists, for the months we cover.
+
+    An event's link names the chapter that hosts it, so 8 small files replace 80 chapter pages.
+    """
+    _, index = web.get("https://gdg.community.dev/sitemap.xml")
+    first, last = (d.isoformat()[:7] for d in clean.window())
+    months = [u for u in re.findall(r"<loc>([^<]+)</loc>", index)
+              if (m := re.search(r"/sitemap-events-(\d{4}-\d\d)\.xml$", u)) and first <= m[1] <= last]
+    if not months:
+        raise LookupError("no monthly event lists")
+    names = {c.rstrip("/").rsplit("/", 1)[-1] for c in chapters}
+    found, marks, total = {}, {}, 0
+    for _, xml in spread(web.get, months):
+        for url, changed in re.findall(r"<url><loc>([^<]+)</loc>(?:<lastmod>([^<]*)</lastmod>)?", xml):
+            total += 1
+            m = re.search(r"/events/details/google-(.+?)-presents-", url)
+            if m and m[1] in names:
+                found[url.rstrip("/") + "/"] = None
+                if changed:  # no start date in this list, so keep_for alone decides when the page is opened again
+                    marks[url.rstrip("/") + "/"] = changed
+    if not total:
+        raise LookupError("monthly event lists are empty")
+    return found, marks
+
+
+def gdg_chapters(web, chapters, drops):
+    found, failed = {}, 0
     for url in chapters:
         try:
             _, html = web.get(url)
@@ -442,10 +648,7 @@ def gdg(web):
         found.update(gdg_upcoming(html))
     if failed == len(chapters):
         raise RuntimeError("no chapter page could be opened")
-    events = open_events(web, "GDG", found, drops)
-    for e in events:  # the page credits Google as organizer; the chapter is in the page heading
-        e["organizer"] = gdg_chapter(web.get(e["url"])[1]) or e["organizer"]
-    return events, drops
+    return found
 
 
 def gdg_upcoming(html):
@@ -623,6 +826,11 @@ def page_contacts(page, url):
     return [{"type": t, "value": v, "found_at": url} for t, v in out]
 
 
+def social():
+    """data/social.json: public calendars and accounts to follow."""
+    return json.loads((DATA / "social.json").read_text(encoding="utf-8"))
+
+
 def by_hand():
     return json.loads((DATA / "manual.json").read_text(encoding="utf-8"))
 
@@ -644,12 +852,86 @@ def manual():
     return [from_clip(r) for r in by_hand() if not r.get("fallback_for")], []
 
 
+# ---------- Instagram captions ----------
+
+REVIEW = "needs a person to read it"
+GATHERING = re.compile(r"(?<!\w)(event|summit|conference|forum|fair|expo|hackathon|workshop|webinar|festival|meetup|bootcamp|"
+                       r"competition|orientation|ملتقي|مؤتمر|معرض|ورشه|هاكاثون|مهرجان|منتدي|ندوه|فعاليه|مسابقه)s?(?!\w)")
+DEADLINE = re.compile(r"(?<!\w)(deadline|apply (by|before)|register (by|before)|until|closes?|closing|اخر موعد|قبل|حتي)(?!\w)")
+
+
+def from_post(post, account):
+    """(raw event or None, reason it needs a person or None). Both None: not about an event.
+
+    The caption must give one coming date and a place in Egypt. Nothing is filled in from elsewhere.
+    """
+    caption = clean.text(post.get("caption")) or ""
+    lines, link = caption.split("\n"), str(post.get("permalink") or "")
+    try:
+        posted = datetime.strptime(str(post.get("timestamp")), "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return None, None
+    # Captions rarely print a year. In a recent post, a day without one means the next time it comes round.
+    if clean.now() - posted > timedelta(days=60) or not GATHERING.search(clean.fold(caption)) or not link.startswith("https://www.instagram.com/"):
+        return None, None
+    found, clocks = set(), set()
+    for line in lines:
+        if DEADLINE.search(clean.fold(line)):
+            continue  # the last day to apply is not the day of the event
+        for d in clean.find_dates(line, yearless=True, check=caption):
+            if (d["end"] or d["days"][-1]) >= clean.now().date().isoformat():
+                found.add((d["days"][0], d["end"] or (d["days"][-1] if len(d["days"]) > 1 else None)))
+                clocks.add(clean.find_time(line))
+    city = clean.city_of([caption])
+    if len(found) != 1:
+        return None, f"{len(found)} dates" if found else "no readable date"
+    if not city and not clean.EGYPT_WORDS.search(clean.fold(caption)):
+        return None, "no place in Egypt stated"
+    if len(lines[0]) > 120:
+        return None, "no clear title"
+    (start, end), = found
+    clock = clocks.pop() if len(clocks) == 1 else None
+    return {
+        "source": "Instagram", "url": link, "title": lines[0], "description": caption,
+        "start": start + (f"T{clock}" if clock else ""), "end": end, "venue": None, "country": "Egypt", "address": [city],
+        "is_online": False, "canceled": False, "organizer": account.get("name") or account["username"],
+        "organizer_url": f"https://www.instagram.com/{account['username']}/", "registration_url": None, "price_text": None,
+        "is_free": None, "proof": "Instagram API"}, None
+
+
+def instagram():
+    try:
+        data = json.loads(POSTS.read_text(encoding="utf-8"))
+        fresh = clean.now() - datetime.fromisoformat(data["at"]) < timedelta(hours=2)
+    except (OSError, ValueError, KeyError):
+        fresh = False
+    if not fresh:
+        raise Blocked("Not connected: needs the team's API token")
+    if data["stopped"] and not data["accounts"]:
+        raise Blocked(data["stopped"])
+    events, drops, taken = [], [], set()
+    for name, reason in data["problems"].items():
+        drops.append(("Instagram", name, "account not readable: " + reason, f"https://www.instagram.com/{name}/"))
+    for account in data["accounts"]:
+        for post in account["posts"]:
+            raw, doubt = from_post(post, account)
+            title = (clean.text(post.get("caption")) or "").split("\n")[0][:120]
+            if doubt:
+                drops.append(("Instagram", title, REVIEW, post["permalink"]))
+            elif raw and (account["username"], raw["start"][:10]) in taken:
+                drops.append(("Instagram", title, "another post about the same day", raw["url"]))
+            elif raw:
+                taken.add((account["username"], raw["start"][:10]))
+                events.append(raw)
+    return events, drops
+
+
 def all_sources(web):
     """{source name: function returning (events, drops)}"""
     watch = json.loads((DATA / "watchlist.json").read_text(encoding="utf-8"))
     jobs = {"Eventbrite": lambda: eventbrite(web), "Meetup": lambda: meetup(web),
             "TicketsMarche": lambda: ticketsmarche(web), "TEDx": lambda: tedx(web), "GDG": lambda: gdg(web),
-            "Added by team": manual}
+            "Luma": lambda: luma(web), "Instagram": instagram, "Added by team": manual}
     for entry in watch:
         jobs["Official: " + entry["name"]] = lambda entry=entry: official(web, entry, by_hand())
     return jobs
