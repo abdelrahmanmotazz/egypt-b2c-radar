@@ -8,8 +8,7 @@ const SORTS = { score: 'Highest score', due: 'Pitch deadline', date: 'Soonest fi
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const NO_CITY = 'City not stated';
-const ONLY = { due: 'Pitch this week', pitch: 'Ready to pitch', star: 'Shortlist', draft: 'Has a draft', new: 'New this week', moved: 'Changed this week' };
-const SCALES = { week: ['Week', 7], month: ['30 days', 30], all: ['6 months', 182] };
+const ONLY = { due: 'Pitch this week', pitch: 'Ready to pitch', star: 'Shortlist, this browser only', draft: 'Has a draft', new: 'New this week', moved: 'Changed this week' };
 const TABS = ['cards', 'map', 'calendar']; // a phone shows these three and More
 const LEAD = 14; // an organizer needs two weeks, so the last day to pitch is the start minus 14 days
 const KEPT = 7; // the run drops an event this many days after its source last showed it
@@ -21,7 +20,6 @@ let state = {};
 let calDay;
 let onlyClashes = false;
 let opener;
-let spots = [];
 let shownNow = [];
 
 /* ---------- small helpers ---------- */
@@ -70,6 +68,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const fold = (s) => (s || '').normalize('NFKD').toLowerCase()
   .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '')
+  .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => d.charCodeAt(0) & 15)
   .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
 
 function toast(text, ms = 2600) {
@@ -143,6 +142,18 @@ function hasEnded(e) {
 
 /* ---------- load ---------- */
 
+// A page left open asks for the version of the list when someone comes back to it, and reads the list only if it is another one.
+let version = null, looked = 0;
+async function lookForNew() {
+  if (document.hidden || !radar || running || !version || Date.now() - looked < 10 * 6e4 || $('dialog[open]')) return;
+  looked = Date.now();
+  const tag = await fetch('events.json', { method: 'HEAD', cache: 'no-cache' }).then((res) => res.ok && res.headers.get('etag'), () => null);
+  if (!tag || tag === version || $('dialog[open]')) return;
+  const was = radar.events.length;
+  await load();
+  toast(`A newer list is here: ${plural(radar.events.length, 'event')}, ${was} before`, 5000);
+}
+
 async function load() {
   // The page takes its shape before the list arrives, so nothing jumps when it does.
   const first = new URLSearchParams(location.search).get('view');
@@ -151,9 +162,12 @@ async function load() {
   buildNav();
   $('#nav').inert = true;
   try {
+    // 'no-cache' asks the host "changed since?". An unchanged list answers 304 and is not sent again.
     const res = await fetch('events.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     radar = await res.json();
+    version = res.headers.get('etag');
+    looked = Date.now();
   } catch (err) {
     $('#view').className = '';
     document.body.classList.add('broken');
@@ -172,6 +186,7 @@ async function load() {
   for (const e of all) {
     // Two editions announced on one page share an id, so the date keeps their links apart.
     e.key = seen[e.id] > 1 ? `${e.id}-${(e.start || '').slice(0, 10)}` : e.id;
+    e.published = e.title;
     e.title = wordsOf(e.title);
     e.from = dayOf(e.start);
     e.to = Math.max(dayOf(e.end) ?? e.from, e.from);
@@ -190,7 +205,7 @@ async function load() {
   buildKpis();
   buildFresh();
   buildFilters();
-  buildScope();
+  showTiles.place = null;
   buildQueue();
   buildHorizon();
   buildHealth();
@@ -215,6 +230,11 @@ function findClashes(events) {
   }));
 }
 
+// How much a clash costs: two events worth pitching first, one of them, or neither.
+const SEVERITY = ['Minor', 'Serious', 'Major'];
+const severity = (a, b) => (a.priority === 'High') + (b.priority === 'High');
+const worst = (e) => Math.max(...clashes.get(e).map((o) => severity(e, o)));
+const clashName = (e) => `${SEVERITY[worst(e)]} clash`;
 const clashSays = (e) => {
   const others = [...(clashes.get(e) || [])].sort(ORDER.score);
   return others.length ? `Clashes with ${iso(others[0].title)}${others.length > 1 ? ` and ${others.length - 1} more` : ''}` : '';
@@ -237,7 +257,7 @@ function syncFields() {
   const f = $('#filters').elements;
   for (const k of ['q', 'city', 'when', 'pri', 'only', 'cat', 'src', 'sort']) {
     const v = SHOWS[k] ? SHOWS[k]() : state[k];
-    // A single day comes from the timeline or a link, so the list of months gets it only then.
+    // A single day comes from a link, so the list of months gets it only then.
     if (k === 'when' && v && ![...f.when.options].some((o) => o.value === v)) f.when.append(h('option', { value: v }, whenName(v)));
     if (f[k].value !== v) f[k].value = v;
     f[k].parentElement.classList.toggle('set', Boolean(v) && v !== DEFAULTS[k]);
@@ -335,26 +355,117 @@ const inPlace = (e) => (!state.city || (e.city || NO_CITY) === state.city) && (!
 const placeName = () => (state.zone ? ZONES[state.zone][0] : state.city || 'all Egypt');
 const cityDot = (zone) => h('i.dot.z-' + zone, { 'aria-hidden': 'true' });
 
-// The one answer at the top: what to pitch next in whatever is filtered, and by when.
-let answered;
-function showAnswer(pool) {
-  const box = $('#signal'), open = pool.filter(PICKS.pitch);
-  const due = open.filter(PICKS.due).sort(ORDER.score);
-  const e = due[0] || [...open].sort(ORDER.due)[0] || pool.filter((x) => !hasEnded(x)).sort(ORDER.score)[0];
-  const key = (e?.key || '') + due.length;
-  if (answered === key) return;
-  answered = key;
-  $('.deck > .lead').hidden = !e; // the list below says why it is empty, once
-  if (!e) { box.replaceChildren(); return; }
-  const ready = open.includes(e), left = pitchBy(e) - today;
-  const next = open.filter((x) => x !== e && x.is_flagship).sort(ORDER.due)[0] || due[1];
-  put(box, [
-    h('p.kick', null, h('b', null, !ready ? 'Strongest here' : `${due.length ? 'Pitch this week' : 'Next to pitch'}, by ${longDay(pitchBy(e))}`), h('span', null, ready ? (left ? `${plural(left, 'day')} left` : 'last day') : until(e))),
-    h('div.say', null, h('h2', null, named('button', e, { type: 'button', 'data-f': 'signal', title: e.title, onclick: () => openEvent(e) })), scoreRing(e)),
-    h('p.meta', null, cityDot(e.zone), h('bdi', null, e.city || NO_CITY), ` · ${range(e.from, e.to)} · ${reach(e).length ? plural(reach(e).length, 'contact') : 'no contact stated'}`),
-    h('div.acts', null, h('button.btn.main', { type: 'button', onclick: () => openDock(e) }, icon('pen'), 'Write a pitch'), h('button.btn', { type: 'button', onclick: () => openEvent(e) }, 'Open event')),
-    next && h('p.then', null, next.is_flagship ? 'Next flagship: ' : 'Then: ', named('button.link', next, { type: 'button', onclick: () => openEvent(next) }), `, pitch by ${shortDay(pitchBy(next))}`)]);
-  if (!calm.matches && document.body.classList.contains('ready')) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+/* ---------- the strip on top: what to pitch, for the chosen place ---------- */
+
+const timeLeft = (e) => { const left = pitchBy(e) - today; return left < 0 ? 'overdue' : left ? `${plural(left, 'day')} left` : 'last day'; };
+const byChip = (e) => h('span.by' + (PICKS.due(e) ? '.now' : ''), null, `Pitch by ${shortDay(pitchBy(e))}`, h('span', null, timeLeft(e)));
+
+function showTiles() {
+  const place = state.city + '/' + state.zone;
+  if (showTiles.place === place) return;
+  showTiles.place = place;
+  const here = radar.events.filter((e) => inPlace(e) && !hasEnded(e));
+  showReady(here);
+  showMini();
+  showTrust();
+}
+
+// Strongest first among the events whose last day to pitch is within a week. With none of those, the nearest deadlines.
+function showReady(here) {
+  const due = here.filter(PICKS.due).sort(ORDER.score), open = here.filter(PICKS.pitch).sort(ORDER.due), id = due.length ? 'due' : 'pitch', all = due.length ? due : open;
+  put($('#ready'), [
+    h('button.cap', { type: 'button', 'data-f': 'ready', title: 'Scores 6.0 or more, in person, contact stated', onclick: () => set(state.only === id ? { only: '' } : { ...NO_FILTER, only: id }) },
+      h('h2', null, due.length ? 'Ready to pitch this week' : 'Next to pitch'), h('b', null, String(all.length)), icon('next')),
+    all.length ? h('ol', null, all.slice(0, 4).map((e) => h('li', null,
+      h('b.num.' + e.tier, null, h('span.sr', null, 'Score '), e.score.toFixed(1)),
+      named('button.name', e, { type: 'button', 'data-f': 'ready-' + e.key, title: e.title, onclick: () => openEvent(e) }),
+      byChip(e),
+      h('button.pitch-it', { type: 'button', 'aria-label': `Write a pitch for ${e.title}`, title: 'Write a pitch', onclick: () => openDock(e) }, icon('pen'))))) : h('p.meta', null, `Nothing in ${placeName()} scores 6.0 or more with a contact and two weeks to go.`)]);
+}
+
+// Each dot is a place, as large as its best score.
+// The first screen's Egypt: one beam for each listed event with a known city. It is a picture of the list, and a way into the map.
+const world = { api: null, pad: [0, 0, 0, 0], tips: new Map(), off: [0, 0] };
+function showMini() {
+  const list = radar.events.filter((e) => PLACES[e.city] && !hasEnded(e)).sort(ORDER.score), cities = new Map();
+  for (const e of list) cities.set(e.city, [...(cities.get(e.city) || []), e]);
+  const named = [...cities].filter(([city, ev]) => inPlace(ev[0]) && (ev[0].score >= 8.5 || ev.length > 4)).slice(0, 7);
+  world.tips = new Map(named.map(([city, ev]) => [city, { tier: ev[0].tier, n: String(ev.length) }]));
+  const shown = list.filter(inPlace).length;
+  put($('#mini'), [!world.up && still(), h('span.cap', null, h('b', null, 'Map'), icon('next')), h('small', null, `${plural(shown, 'event')}. Taller scores better`)]);
+  const beams = list.map((e) => ({ city: e.city, score: e.score, tier: e.tier, dim: !inPlace(e) }));
+  if (world.api) { world.api.show(beams, state.city); return; }
+  world.beams = beams;
+  if (!world.asked) { world.asked = true; (window.requestIdleCallback || setTimeout)(() => withStage().then(raiseWorld), { timeout: 1500 }); }
+}
+
+function raiseWorld() {
+  const canvas = $('#world'), box = $('#mini');
+  if (!stage || world.api) return;
+  // Where the open window in the strip is on the canvas. Read when something changes size, never while drawing.
+  const fit = () => { const c = canvas.getBoundingClientRect(), m = box.getBoundingClientRect(); if (!c.width) return; if (!m.width) { world.off = [0, 0, 0, 0]; world.pad = [0, 0, c.height * 0.3, c.width * 0.42]; return; } world.off = [m.left - c.left, m.top - c.top, m.width, m.height]; world.pad = [m.top - c.top, c.right - m.right, c.bottom - m.bottom, m.left - c.left]; };
+  fit();
+  const sized = new ResizeObserver(fit); sized.observe(box); sized.observe(canvas);
+  world.api = stage.add(canvas, 'field', { events: world.beams, focus: state.city, pad: () => world.pad, names: (...at) => { if (!world.up) { world.up = true; setTimeout(() => box.querySelector('.still')?.remove()); } nameCities(...at); } });
+  // Scrolling away lowers the camera towards the ground, so the page seems to rise over the country.
+  addEventListener('scroll', () => { if (!calm.matches && scrollY < 700) world.api.sink(scrollY / 560); }, { passive: true });
+  new MutationObserver(() => { world.ink = null; }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  document.fonts.addEventListener('loadingdone', () => { world.ink = null; });
+  if (!matchMedia('(hover: hover)').matches) return;
+  const deck = $('#deck');
+  deck.addEventListener('pointermove', (ev) => { if (!calm.matches) world.api.look((ev.clientX / innerWidth) * 2 - 1, (ev.clientY / innerHeight) * 4 - 1); });
+  deck.addEventListener('pointerleave', () => { if (!calm.matches) world.api.look(0, 0); });
+  box.addEventListener('pointerenter', () => { if (!calm.matches) world.api.pulse(); });
+}
+
+// City names stand on their tallest beam. A name that would cover a stronger one stays away. They are drawn into the scene's own canvas:
+// as elements that move, they made the browser sort every layer of the page again on each frame.
+function nameCities(c, list, dpr) {
+  const [left, top, W, H] = world.off, taken = [[0, 8, 76]], at = new Map(list.map((p) => [p.name, p])), ink = world.ink ||= readInk();
+  if (!W) return;
+  for (const [city, tip] of world.tips) {
+    const p = at.get(city);
+    if (!p) continue;
+    const key = `${city} ${tip.n} ${dpr}`, tag = ink.tags.get(key) || cityTag(city, tip, dpr, ink), w = tag.width / dpr;
+    ink.tags.set(key, tag);
+    const x = clampTo(p.x - left - w / 2, 4, W - w - 4), y = Math.max(p.y - top - 27, 2);
+    if (y > H - 46 || p.x < left || p.x > left + W || taken.some(([a, b, far]) => x < a + far + 6 && x + w + 6 > a && Math.abs(y - b) < 22)) continue;
+    taken.push([x, y, w]);
+    c.drawImage(tag, Math.round((left + x) * dpr), Math.round((top + y) * dpr));
+  }
+}
+// One name, drawn once. Setting a font on a canvas in the page makes the browser work out the style of the whole page, so this one is not in it.
+function cityTag(city, tip, dpr, ink) {
+  const tag = new OffscreenCanvas(1, 1), c = tag.getContext('2d'), font = (f) => { c.font = f; };
+  font(ink.bold); const first = c.measureText(city).width;
+  font(ink.text); const w = first + c.measureText(tip.n).width + 20;
+  tag.width = Math.ceil(w * dpr); tag.height = Math.ceil(21 * dpr);
+  c.scale(dpr, dpr); c.textBaseline = 'middle';
+  c.globalAlpha = 0.82; c.fillStyle = ink.bg; c.beginPath(); c.roundRect(0, 0, w, 21, 5); c.fill(); c.globalAlpha = 1;
+  font(ink.bold); c.fillStyle = ink[tip.tier]; c.fillText(city, 7, 11);
+  font(ink.text); c.fillStyle = ink.soft; c.fillText(tip.n, 12 + first, 11);
+  return tag;
+}
+function readInk() {
+  const css = getComputedStyle(document.documentElement), get = (k) => css.getPropertyValue(k).trim();
+  return { tags: new Map(), bg: get('--bg'), soft: get('--soft'), flag: get('--amber-ink'), high: get('--blue-ink'), medium: get('--ink'), low: get('--soft'), bold: "600 13px 'Readex Pro'", text: "400 13px 'Readex Pro'" };
+}
+const clampTo = (x, a, b) => Math.min(Math.max(x, a), b);
+
+// Sources that did not answer while their earlier events are still listed, and when those events leave.
+const stales = () => radar.sources.filter(isSick).map((s) => {
+  const list = radar.events.filter((e) => e.is_last_seen && e.sources.some((x) => x.name === s.name));
+  return { s, n: list.length, until: Math.min(...list.map((e) => dayOf(e.last_seen))) + KEPT };
+}).filter((x) => x.n).sort((a, b) => b.n - a.n);
+const countdown = (x) => { const left = x.until - today; return left < 0 ? 'at the next run' : left ? `in ${plural(left, 'day')}` : 'today'; };
+
+function showTrust() {
+  const all = [...radar.sources].sort(byHealth), sick = all.filter(isSick).length, old = stales()[0];
+  const strip = () => h('span.ticks', { 'aria-hidden': 'true' }, all.slice().reverse().map((s) => h('i' + (isSick(s) ? '.bad' : ''), { title: `${shortSource(s)}: ${statusOf(s).toLowerCase()}` })));
+  const warn = (x) => [h('b', null, `${shortSource(x.s)} ${statusOf(x.s).toLowerCase()}. `), `${plural(x.n, 'event')} ${x.n === 1 ? 'leaves' : 'leave'} `, h('b', null, countdown(x)), h('span.wide', null, `, ${shortDay(x.until)}`)];
+  put($('#trust'), [h('span.cap', null, h('b', null, `${all.length - sick} of ${all.length} sources read`), icon('next')), strip(), old && h('span.warn', null, warn(old))]);
+  $('#stale').hidden = !old;
+  if (old) put($('#stale'), [icon('warn'), h('span', null, warn(old))]);
 }
 
 function buildNav() {
@@ -364,27 +475,25 @@ function buildNav() {
     tab('more', 'More', '.tab-more', openMore));
 }
 
-// What each number counts, and the filter a press turns on. They count the chosen place, which the first one names.
+// What each number counts, and the filter a press turns on. They count the chosen place.
 const KPIS = {
-  total: [() => true, {}, 'Show every event here'],
-  flag: [(e) => e.is_flagship, { flag: '1' }, 'Named on the flagship watchlist'],
-  high: [(e) => e.priority === 'High', { pri: 'High' }, 'Score 8.5 or more'],
-  due: [(e) => PICKS.due(e), { only: 'due' }, 'Scores 6.0 or more, in person, contact stated, and the 14-day mark passes within a week'],
+  total: [() => true, {}, 'Show every event here', () => 'events'],
+  high: [(e) => e.priority === 'High', { pri: 'High' }, 'Score 8.5 or more', () => ['high', h('span.wide', null, ' priority')]],
+  flag: [(e) => e.is_flagship, { flag: '1' }, 'Named on the flagship watchlist', () => 'flagships'],
+  week: [(e) => inWeek(e), { when: 'week' }, 'On in the next seven days', () => 'this week'],
 };
 const NO_FILTER = { q: '', cat: '', src: '', pri: '', flag: '', only: '', ids: '', when: '' };
-const kpiOn = { flag: () => state.flag === '1', high: () => state.pri === 'High', due: () => state.only === 'due' };
+const kpiOn = { flag: () => state.flag === '1', high: () => state.pri === 'High', week: () => state.when === 'week' };
 
 function buildKpis() {
-  const label = { total: h('span', null, 'events, ', h('bdi', { id: 'scope-name' })), flag: h('span', null, 'flagships'), high: h('span', null, 'high', h('span.wide', null, ' priority')), due: h('span', null, `pitch by ${shortDay(today + 6)}`) };
-  $('#kpis').replaceChildren(...Object.entries(KPIS).map(([id, [, change, hint]]) => h('button.kpi.' + id, {
+  $('#kpis').replaceChildren(...Object.entries(KPIS).map(([id, [, change, hint, label]]) => h('button.kpi.' + id, {
     type: 'button', 'data-kpi': id, 'data-f': 'kpi-' + id, title: hint,
-    onclick: () => set(id === 'total' ? NO_FILTER : { pri: '', flag: '', only: '', ...(kpiOn[id]() ? {} : change) }),
-  }, h('b'), label[id])));
+    onclick: () => set(id === 'total' ? NO_FILTER : { pri: '', flag: '', only: '', when: '', ...(kpiOn[id]() ? {} : change) }),
+  }, h('b'), h('span', null, label()))));
 }
 
 function showKpis() {
   const here = radar.events.filter(inPlace);
-  $('#scope-name').textContent = placeName();
   for (const [id, [test]] of Object.entries(KPIS)) {
     const button = $(`.kpi.${id}`), b = button.firstChild, was = b.textContent, n = here.filter(test).length;
     if (id in kpiOn) button.setAttribute('aria-pressed', kpiOn[id]());
@@ -407,76 +516,18 @@ function roll(el, from, to) {
   requestAnimationFrame(step);
 }
 
-// When the list was read, how many sources answered, and the one that matters most among those that did not.
+// When the list was read, and how many sources did not answer.
 function buildFresh() {
-  const made = radar.generated_at, sick = radar.sources.filter(isSick).sort((a, b) => b.count - a.count), age = today - dayOf(made);
-  const worst = sick[0];
-  put($('#fresh'), [
-    h('span', null, 'Updated ', h('b', null, age ? `${shortDay(dayOf(made))}, ${clock(made)}` : clock(made))),
-    h('span', null, h('b', null, `${radar.sources.length - sick.length}/${radar.sources.length}`), ' sources'),
-    worst && h('span', null, `${shortSource(worst)} ${statusOf(worst).toLowerCase()}`)]);
+  const made = radar.generated_at, sick = radar.sources.filter(isSick), age = today - dayOf(made);
+  const said = ['Blocked', 'Failed', 'Dropped'].map((k) => [k, sick.filter((s) => statusOf(s) === k).length]).filter(([, n]) => n);
+  $('#fresh').classList.toggle('bad', sick.length > 0);
+  put($('#fresh'), [h('i', { 'aria-hidden': 'true' }),
+    h('span', null, h('span.wide', null, 'Updated '), h('b', null, age ? `${shortDay(dayOf(made))}, ${clock(made)}` : clock(made))),
+    h('span', null, said.length ? [h('span.wide', null, said.map(([k, n], i) => `${i ? ', ' : ''}${n} ${i ? '' : n === 1 ? 'source ' : 'sources '}${k.toLowerCase()}`).join('')), h('span.narrow', null, `${plural(sick.length, 'source')} out`)] : 'all sources read')]);
   $('#fresh').title = `Cairo time. ${sick.length ? `To look at: ${sick.map((s) => `${shortSource(s)} (${statusOf(s).toLowerCase()})`).join(', ')}. ` : ''}Opens the source list.`;
 }
 
 const isoDay = (day) => new Date(day * 864e5).toISOString().slice(0, 10);
-const scaleNow = () => (SCALES[store.get('scale')] ? store.get('scale') : 'all');
-
-// The timeline: one tick per event, stacked on the day it starts. The week whose events must be pitched now is marked.
-function buildScope() {
-  const scale = scaleNow();
-  $('#scale').replaceChildren(h('legend.sr', null, 'Time range'), ...Object.entries(SCALES).map(([id, [label]]) => h('label', null,
-    h('input', { type: 'radio', name: 'scale', value: id, checked: id === scale, onchange: () => { store.set('scale', id); buildScope(); render(); } }), h('span', null, label))));
-  const [a, b] = [today + LEAD, today + LEAD + 6];
-  put($('#time-says'), [h('i.key', { 'aria-hidden': 'true' }), h('b', null, 'Pitch window'), ` events on ${range(a, b)}`]);
-  spots = [];
-  const last = Math.max(today + 181, ...radar.events.map((e) => e.from)), days = scale === 'all' ? last - today + 1 : SCALES[scale][1];
-  const box = $('#scope');
-  box.className = 's-' + scale;
-  $('.scope-box').style.setProperty('--days', days);
-  $('.scope-box').classList.toggle('windowed', days > LEAD);
-  const starts = (day) => radar.events.filter((e) => Math.max(e.from, today) === day && !hasEnded(e)).sort(ORDER.score).reverse();
-  const stack = (day) => h('span.stack', { '--d': day - today }, starts(day).map((e) => { const el = h('i.' + e.tier, { title: e.title }); spots.push([el, e]); return el; }));
-  if (scale === 'all') {
-    const months = new Map();
-    for (let day = today; day <= last; day++) { const ym = isoDay(day).slice(0, 7); months.set(ym, [...(months.get(ym) || []), day]); }
-    box.replaceChildren(...[...months].map(([ym, own]) => {
-      const n = radar.events.filter((e) => e.start.startsWith(ym)).length, hits = pairs.filter((p) => own.includes(p[2])).length;
-      return h('button', { type: 'button', 'data-when': ym, 'data-f': 'when-' + ym, '--n': own.length, disabled: !n, 'aria-label': `${monthName(ym)}, ${plural(n, 'event')}${hits ? `, ${hits} clash${hits === 1 ? '' : 'es'}` : ''}`, onclick: () => set({ when: state.when === ym ? '' : ym }) },
-        h('span.marks', { 'aria-hidden': 'true' }, own.map(stack)),
-        h('span.label', { 'aria-hidden': 'true' }, own.length > 7 && MONTHS[+ym.slice(5) - 1], own.length > 7 && h('b', null, String(n)), hits > 0 && h('span.clash', { title: `${hits} on the same day in the same city` }, icon('clash'), String(hits))));
-    }));
-  } else {
-    box.replaceChildren(...Array.from({ length: days }, (_, i) => today + i).map((day) => {
-      const p = parts(day), when = isoDay(day), n = radar.events.filter((e) => onDay(e, day) && !hasEnded(e)).length, hits = pairs.some((x) => x[2] === day);
-      return h('button' + (day === today ? '.now' : ''), { type: 'button', 'data-when': when, 'data-f': 'when-' + when, '--n': 1, disabled: !n, 'aria-label': `${longDay(day)}, ${plural(n, 'event')}${hits ? ', has a clash' : ''}`, onclick: () => set({ when: state.when === when ? '' : when }) },
-        h('span.marks', { 'aria-hidden': 'true' }, stack(day)),
-        h('span.label', { 'aria-hidden': 'true' }, days === 7 ? h('span', null, DAYS[p.w]) : p.d === 1 && h('span', null, MONTHS[p.m]), h('b', null, String(p.d)), hits && h('span.clash', null, icon('clash'))));
-    }));
-  }
-  drawFlags(days);
-}
-
-// Flagships are named on the timeline. A name that would run into another one drops to the next line.
-function drawFlags(days = +$('.scope-box').style.getPropertyValue('--days')) {
-  const box = $('#flags'), wide = box.clientWidth;
-  if (!wide) { box.replaceChildren(); return; }
-  const rows = [], shown = new Set(render.view ? shownNow : radar.events);
-  box.replaceChildren();
-  for (const e of radar.events.filter((x) => x.is_flagship && !hasEnded(x) && x.from - today < days).sort(ORDER.date)) {
-    const el = h('span', { dir: 'auto', lang: langOf(e.title), '--d': Math.max(e.from - today, 0) }, `${shortDay(e.from)} ${e.title}`);
-    el.classList.toggle('out', !shown.has(e));
-    box.append(el);
-    const at = (Math.max(e.from - today, 0) + 0.5) / days * wide, size = el.offsetWidth + 14, flip = at + size > wide;
-    const from = flip ? at - size : at, to = flip ? at : at + size;
-    let row = rows.findIndex((taken) => taken.every(([a, b]) => to < a || from > b));
-    if (row < 0) row = rows.push([]) - 1;
-    rows[row].push([from, to]);
-    spots.find(([, x]) => x === e)?.[0].style.setProperty('--row', row);
-    el.classList.toggle('flip', flip);
-    el.style.setProperty('--row', row);
-  }
-}
-
 function buildFilters() {
   const ev = radar.events, f = $('#filters').elements;
   const count = (values) => {
@@ -576,13 +627,14 @@ const withStage = () => (staging ||= import('./scene.js')
 
 /* ---------- one event, in three sizes ---------- */
 
-const clashMark = (e) => clashes.has(e) && h('span.clash', { title: clashSays(e) }, icon('clash'), 'Clash');
+const clashMark = (e) => clashes.has(e) && h('span.clash', { title: clashSays(e) }, icon('clash'), clashName(e));
 
 function place(e) {
   return [e.venue, e.city && !(e.venue || '').includes(e.city) && e.city].filter(Boolean).join(', ') || NO_CITY;
 }
-// The city first, so a long venue is what gets cut.
-const whereLine = (e, ...more) => h('p.meta', null, cityDot(e.zone), h('bdi', null, e.city || NO_CITY), e.venue && e.venue !== e.city && [' · ', h('bdi', { lang: langOf(e.venue) }, e.venue)], more.filter(Boolean).map((x) => [' · ', x]));
+// The city and the source always show. A long venue is what gets cut.
+const whereLine = (e, ...more) => h('p.meta.where', null, h('span', null, cityDot(e.zone), h('bdi', null, e.city || NO_CITY)), e.venue && e.venue !== e.city && h('span.venue', null, h('bdi', { lang: langOf(e.venue) }, e.venue)), more.filter(Boolean).map((x) => h('span', null, x)),
+  h('span.src', { title: `Found on ${e.sources.map((s) => s.name).join(', ')}` }, h('bdi', null, shortSource(e.sources[0])), e.sources.length > 1 && ` +${e.sources.length - 1}`));
 
 function dateBlock(e) {
   const p = parts(e.from), q = parts(e.to);
@@ -598,7 +650,7 @@ function deadlinePill(e) {
 // Three at most, the one that changes a decision first.
 const pills = (e) => h('div.pills', null, [
   deadlinePill(e),
-  clashes.has(e) && h('span.pill.hit', { title: clashSays(e) }, icon('clash'), 'Clash'),
+  clashes.has(e) && h('span.pill.hit', { title: clashSays(e) }, icon('clash'), clashName(e)),
   hasDraft(e) && h('span.pill', null, 'Draft'),
   e.changed && h('span.pill', null, `New ${[...new Set(e.changed.what.map(([k]) => k))].join(', ')}`),
   isNew(e) && h('span.pill', null, 'New'),
@@ -609,31 +661,63 @@ const staleSays = (e) => `Its source did not answer. Last seen ${shortDay(dayOf(
 
 const scoreRing = (e) => h('span.score.' + e.tier, { title: e.score_reasons.join('\n') }, ring(e.score), h('span.sr', null, 'Score '), h('b', null, e.score.toFixed(1)));
 
-// A tick for every day until the event. The blue one is the last day to pitch, and what follows it is too late.
-function runway(e) {
-  const days = e.from - today, step = Math.min(282 / days, 6), last = days - LEAD;
+// The sticker, for the lead flagship and for an open event. The other cards keep the ring.
+const scoreBadge = (e) => (e.score < 8.5 && !e.is_flagship ? scoreRing(e) : h('span.score.stamp.' + e.tier, { title: e.score_reasons.join('\n') }, h('span.sr', null, 'Score '), h('b', null, e.score.toFixed(1))));
+
+// A tick for every day until the event. The strong one is the last day to pitch, and what follows it is too late.
+function runway(e, most = 6) {
+  const days = e.from - today, step = Math.min(282 / days, most), last = days - LEAD;
   const line = (from, to) => Array.from({ length: Math.max(to - from, 0) }, (_, i) => `M${n1((from + i) * step + 1)} 12V20`).join('') || 'M0 0';
   return svg('svg', { class: 'runway', viewBox: '0 0 284 20', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
     svg('path', { class: 'w-open', d: line(0, last) }), svg('path', { class: 'w-last', d: `M${n1(last * step + 1)} 2V20` }), svg('path', { class: 'w-late', d: line(last + 1, days) }), svg('path', { class: 'w-day', d: `M${n1(days * step + 1)} 2V20` }));
 }
 
 const quick = (e) => h('div.quick', null,
-  h('button', { type: 'button', 'data-f': 'star-' + e.key, 'aria-pressed': stars().has(e.id), 'aria-label': `Shortlist ${e.title}`, title: 'Shortlist', onclick: (ev) => star(e, ev.currentTarget) }, icon('star')),
-  h('button', { type: 'button', 'aria-label': `Write a pitch for ${e.title}`, title: 'Write a pitch', onclick: () => openDock(e) }, icon('pen')),
-  isWeb(e.event_url) && h('a', { href: e.event_url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Official page for ${e.title}`, title: 'Official page' }, icon('open')));
+  isWeb(e.event_url) && h('a', { href: e.event_url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Open the official page of ${e.title}`, title: 'Open the official page' }, icon('open')),
+  h('button.q-pitch', { type: 'button', 'aria-label': `Write a pitch for ${e.title}`, title: 'Write a pitch' + (hasDraft(e) ? ' (you have a draft)' : ''), onclick: () => openDock(e) }, icon('pen')),
+  h('a', { href: googleCalendar(e), target: '_blank', rel: 'noopener noreferrer', 'aria-label': `Add ${e.title} to Google Calendar`, title: 'Add to Google Calendar' }, icon('date')),
+  h('button.q-save', { type: 'button', 'data-f': 'star-' + e.key, 'aria-pressed': stars().has(e.id), 'aria-label': `Save ${e.title} to the shortlist in this browser`, title: 'Save in this browser', onclick: (ev) => star(e, ev.currentTarget) }, icon('star')));
 
 function copyLink(e) {
   navigator.clipboard.writeText(location.origin + urlFor(DEFAULTS, e.key)).then(() => toast('Link copied'), () => toast('Copy was blocked. Open the event to copy its address.'));
 }
 
-// Flagships stand tall and low scores are one line. In a list sorted by anything but score, all of them are rows.
-function entry(e, shape = { flag: 'tall', low: 'slim' }[e.tier] || 'row') {
+// The strongest flagship is the one large card. It carries its own deadline, reasons and buttons, so nothing has to be opened to act on it.
+const art = (e) => h('div.art.' + e.tier, null, scape(e.city, Math.max(e.from - today, 0), LEAD));
+const lead = (e, title, where) => [art(e), dateBlock(e), h('div.body', null, title, where, h('p.why', null, e.score_reasons.join(' · '))), scoreBadge(e),
+  h('p.until', null, inTimeToPitch(e) ? [h('b', null, `Pitch by ${longDay(pitchBy(e))}`), h('span', null, timeLeft(e))] : h('b', null, until(e))), inTimeToPitch(e) && runway(e, 282),
+  h('div.acts', null, h('button.btn.main', { type: 'button', 'aria-label': `Write a pitch for ${e.title}`, onclick: () => openDock(e) }, icon('pen'), hasDraft(e) ? 'Continue the pitch' : 'Write a pitch'), clashes.has(e) && h('span.hit', { title: clashSays(e) }, icon('clash'), clashName(e)), quick(e))];
+
+// Size follows the score: one lead, the other flagships, high, medium, then low as single lines. Sorted by anything but score, all of them are rows.
+function entry(e, shape = { flag: 'tall', low: 'slim' }[e.tier] || 'row', inAgenda) {
   const title = h('h3.name', null, named('button', e, { type: 'button', 'data-f': 'ev-' + e.key, title: e.title, onclick: () => openEvent(e) }));
-  const where = whereLine(e, hours(e), e.more_dates.length > 0 && `+${plural(e.more_dates.length, 'more date')}`);
+  const where = whereLine(e, (inAgenda || shape === 'slim') && hours(e), e.more_dates.length > 0 && `+${plural(e.more_dates.length, 'more date')}`);
   const card = (...kids) => h(`article.ev.${e.tier}.${shape}${hasEnded(e) ? '.ended' : ''}`, { 'data-k': e.key, 'data-open': e.key }, ...kids);
+  if (shape === 'lead') return card(...lead(e, title, where));
   if (shape === 'slim') return card(dateBlock(e), h('div.body', null, title, where), h('span.soon', null, until(e)), h('b.num', null, h('span.sr', null, 'Score '), e.score.toFixed(1)), quick(e));
-  if (shape === 'tall') return card(h('div.top', null, dateBlock(e), scoreRing(e)), h('div.body', null, title, where, e.from - LEAD >= today && runway(e), pills(e)), quick(e));
-  return card(dateBlock(e), h('div.body', null, title, where, pills(e)), scoreRing(e), quick(e));
+  if (shape === 'tall') return card(art(e), h('div.top', null, dateBlock(e), scoreRing(e)), h('div.body', null, title, where, e.from - LEAD >= today && runway(e), pills(e)), quick(e));
+  return card(!inAgenda && e.score >= 8.5 && art(e), dateBlock(e), h('div.body', null, title, where, pills(e)), scoreRing(e), quick(e));
+}
+
+// Large cards lean towards the pointer, and their layers stand at different heights. At rest they are flat and have no layer of their own.
+// A new aim makes the browser sort its layers again, so there are at most eight a second and a CSS transition glides between them.
+if (matchMedia('(hover: hover)').matches) {
+  let over = null, box = null, last = 0, point = null, timer = 0;
+  const leave = () => { clearTimeout(timer); timer = 0; if (!over) return; const el = over; over = null; el.style.transform = ''; setTimeout(() => { if (el !== over) el.classList.remove('leaning'); }, 420); };
+  const aim = () => {
+    timer = 0; last = performance.now();
+    if (!over) return;
+    const much = over.matches('.lead') ? 5 : 7, x = (point[0] - box.left) / box.width - 0.5, y = 0.5 - (point[1] - box.top) / box.height;
+    over.style.transform = `perspective(1100px) rotateX(${(y * much).toFixed(2)}deg) rotateY(${(x * much).toFixed(2)}deg)`;
+  };
+  document.addEventListener('pointermove', (ev) => {
+    const el = (!calm.matches && ev.target.closest?.('.ev:is(.lead, .tall, .high)')) || null;
+    if (el !== over) { leave(); over = el; if (el) { box = el.getBoundingClientRect(); el.classList.add('leaning'); } }
+    point = [ev.clientX, ev.clientY];
+    if (over) timer ||= setTimeout(aim, Math.max(125 - (performance.now() - last), 0));
+  }, { passive: true });
+  document.addEventListener('scroll', leave, { passive: true });
+  document.documentElement.addEventListener('pointerleave', leave);
 }
 
 /* ---------- views ---------- */
@@ -648,9 +732,10 @@ function render() {
   const names = { q: `“${state.q}”`, when: state.when && whenName(state.when), zone: state.zone && ZONES[state.zone][0], flag: 'Flagships', pri: `${state.pri} priority`, ids: 'Shared shortlist', only: ONLY[state.only] };
   const chips = active.map((k) => [k, names[k] || state[k]]);
   const drop = (k) => () => { set({ [k]: '' }); ($('#chips button') || $('#filters').elements.q).focus(); };
-  $('#count').textContent = active.length ? `${shown.length} of ${total}` : `${total} events`;
+  $('#count').textContent = active.length ? `${shown.length} of ${total} events` : `${total} events`;
+  for (const id of ['csv', 'ics']) { $('#' + id).disabled = !shown.length; $('#' + id).setAttribute('aria-label', `Download the ${plural(shown.length, 'event')} shown as ${id.toUpperCase()}`); $('#' + id).title = $('#' + id).getAttribute('aria-label'); }
   $('#sheet-show').textContent = `Show ${plural(shown.length, 'event')}`;
-  $('#filters').classList.toggle('on', active.length > 0);
+  document.body.classList.toggle('filtered', active.length > 0);
   $('#chips').replaceChildren(...chips.map(([k, name]) => h('button.chip.c-' + k, { type: 'button', 'aria-label': `Remove filter ${name}`, onclick: drop(k) }, h('bdi', null, name), icon('close'))));
   const saved = stars();
   const gone = [...saved].filter((id) => !radar.events.some((e) => e.id === id)).length;
@@ -659,22 +744,19 @@ function render() {
     state.only === 'star' && gone > 0 && h('button.link', { type: 'button', title: 'They ended, or were canceled or removed', onclick: () => { keepStars(radar.events.filter((e) => saved.has(e.id)).map((e) => e.id)); render(); } }, `Forget ${gone} no longer listed`),
     state.ids && h('button.link', { type: 'button', onclick: () => { keepStars(new Set([...saved, ...shown.map((e) => e.id)])); buildFilters(); set({ ids: '', only: 'star' }); } }, 'Add these to my shortlist')]);
   shownNow = shown;
-  const keep = new Set(shown);
-  for (const [el, e] of spots) el.classList.toggle('out', !keep.has(e));
   showKpis();
-  showAnswer(shown);
+  showTiles();
   $('#clear').hidden = $('#sheet-clear').disabled = !active.length;
-  const inSheet = active.filter((k) => k !== 'q').length;
+  const inSheet = active.filter((k) => !['q', 'city', 'zone', 'ids'].includes(k)).length;
   $('#more-filters span').textContent = inSheet ? `Filters (${inSheet})` : 'Filters';
   for (const b of document.querySelectorAll('#nav button')) b.setAttribute('aria-current', b.dataset.view === state.view || (b.dataset.view === 'more' && !TABS.includes(state.view)) ? 'page' : 'false');
-  for (const b of document.querySelectorAll('#scope [data-when]')) b.setAttribute('aria-pressed', state.when === b.dataset.when);
 
   const view = $('#view');
   view.className = 'v-' + state.view;
   document.body.dataset.view = state.view;
   const draw = { cards: drawCards, map: drawMap, table: drawTable, clash: drawClashes, calendar: drawCalendar, leads: drawLeads }[state.view];
   const before = moved ? null : placesOnScreen(), at = $('#view [data-scroll]')?.scrollTop;
-  view.replaceChildren(...(shown.length ? draw(shown) : [h('div.empty', null,
+  view.replaceChildren(...(shown.length ? draw(shown) : [h('div.empty', null, h('b.mark', { 'aria-hidden': 'true' }, `0/${total}`),
     h('h2', null, 'Nothing matches ', chips.map(([, name], i) => [i ? ' + ' : '', h('bdi', null, name)])),
     h('p', null, state.only === 'star' && !saved.size ? 'Open an event and choose Shortlist to keep it here.' : 'Remove a filter above, or start over.'),
     h('button.btn.main', { type: 'button', onclick: clearFilters }, `Show all ${total} events`))]));
@@ -688,7 +770,6 @@ function render() {
     else morph(before);
   }
   render.view = state.view;
-  drawFlags();
   if (focus) document.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -741,12 +822,12 @@ function drawCards(list) {
       grid = h('div.run.r-' + (state.sort === 'score' ? e.tier : 'even'));
       nodes.push(h('div.group', null, h('h2', null, t, h('span', null, String(group.length))), advice && h('p', null, advice)), grid);
     }
-    grid.append(state.sort === 'score' ? entry(e) : entry(e, 'row'));
+    grid.append(state.sort === 'score' ? entry(e, e.is_flagship && !grid.children.length ? 'lead' : undefined) : entry(e, 'row'));
   }
   return nodes;
 }
 
-/* ---------- map: a round pin counts the events of a city, a square one is a single event with its score ---------- */
+/* ---------- map: a pin is as large as the best score there. A round one counts a city's events, a square one is a single event. ---------- */
 
 const mapBox = { canvas: null, labels: new Map(), api: null, delta: false };
 const TIERS = [['flag', 'Flagship', { flag: '1', pri: '' }], ['high', 'High', { flag: '', pri: 'High' }], ['medium', 'Medium', { flag: '', pri: 'Medium' }], ['low', 'Low', { flag: '', pri: 'Low' }]];
@@ -768,16 +849,16 @@ function placeLabels(list) {
     // Close up, the other cities only stay where the open city's own pins leave room.
     for (const p of shown) if (p !== open && Math.hypot(p.x - open.x, p.y - open.y) < mapBox.reach + 30) p.el.hidden = true;
     shown.splice(0, shown.length, ...shown.filter((p) => !p.el.hidden));
-  } else for (let turn = 0; turn < 24; turn++) {
+  } else for (let turn = 0; turn < 60; turn++) {
     // Crowded pins step aside for the stronger one, so every count stays readable.
     for (let i = 1; i < shown.length; i++) for (let j = 0; j < i; j++) {
       const a = shown[j], b = shown[i], dx = b.x - a.x, dy = b.y - a.y, far = Math.hypot(dx, dy) || 1, gap = a.r + b.r + 6 - far;
-      if (gap > 0) { b.x += (dx / far) * gap; b.y += (dy / far) * gap; }
+      if (gap > 0) { const ux = (dx / far) * gap, uy = (dy / far) * gap; b.x += ux * 0.92; b.y += uy * 0.92; a.x -= ux * 0.08; a.y -= uy * 0.08; }
     }
   }
   mapBox.pins = shown;
   // A name goes right of its pin, or left, wherever it covers no other pin and no stronger city's name.
-  const taken = shown.map((p) => { const one = p.el.classList.contains('one'), [a, b] = one ? [18, 12] : [p.r, p.r]; return [p.x - a, p.y - b, p.x + a, p.y + b, p]; });
+  const taken = shown.map((p) => { const a = p.r, b = p.el.firstChild.offsetHeight / 2; return [p.x - a, p.y - b, p.x + a, p.y + b, p]; });
   for (const p of shown) {
     const { el, x, y, r } = p;
     el.style.transform = `translate(${(x - 22).toFixed(1)}px, ${(y - 22).toFixed(1)}px)`;
@@ -818,7 +899,7 @@ function drawMap(list) {
   const pointing = (on) => ({ onpointerenter: () => on(true), onpointerleave: () => on(false), onfocus: () => on(true), onblur: () => on(false) });
   mapBox.labels = new Map();
   const pins = rows.filter((r) => r !== open).map((r) => h(`button.pin.${r.tier}${r.n === 1 ? '.one' : ''}${r.dim ? '.dim' : ''}`, {
-    type: 'button', hidden: true, '--s': `${Math.round(Math.min(24 + Math.sqrt(r.n) * 3.2, 52))}px`, 'data-f': 'pin-' + r.name, 'data-city': r.name,
+    type: 'button', hidden: true, '--s': `${Math.round((24 + (r.ev[0].score / 10) ** 2 * (r.n > 1 ? 26 : 16)) * (innerWidth < 768 ? 0.84 : 1))}px`, 'data-f': 'pin-' + r.name, 'data-city': r.name,
     'aria-label': r.n === 1 ? `${r.ev[0].title}, ${r.name}, score ${r.ev[0].score.toFixed(1)}` : `${r.name}, ${plural(r.n, 'event')}, best score ${r.ev[0].score.toFixed(1)}`, onclick: (ev) => pick(nearest(ev, r)), ...pointing((on) => lightRows(r.ev, on)),
   }, h('b', null, r.n === 1 ? r.ev[0].score.toFixed(1) : String(r.n)), h('span', null, r.name, r.n > 1 && h('small', null, ` best ${r.ev[0].score.toFixed(1)}`))));
   rows.filter((r) => r !== open).forEach((r, i) => mapBox.labels.set(r.name, pins[i]));
@@ -853,20 +934,25 @@ function drawMap(list) {
   const tierPool = radar.events.filter(inPlace);
   const tierCount = { flag: (e) => e.is_flagship, high: (e) => e.priority === 'High', medium: (e) => e.priority === 'Medium', low: (e) => e.priority === 'Low' };
   const tierOn = { flag: state.flag === '1', high: state.pri === 'High', medium: state.pri === 'Medium', low: state.pri === 'Low' };
-  const unplaced = list.filter((e) => !e.city).length;
-  const notes = [more > 0 && `The map shows the ${open.n - more} strongest.`, unplaced > 0 && `${unplaced} without a stated city ${unplaced === 1 ? 'is' : 'are'} only in this list.`, !more && !unplaced && 'Pins stand on the city, not the venue.'].filter(Boolean).join(' ');
+  const online = list.filter((e) => e.is_online).length, unplaced = list.filter((e) => !e.city && !e.is_online).length;
+  const notes = [more > 0 && `The map shows the ${open.n - more} strongest.`, (unplaced || online) && `Not on the map: ${[unplaced && `${unplaced} without a city`, online && `${online} online`].filter(Boolean).join(', ')}.`].filter(Boolean).join(' ');
+  const here = state.city || (state.zone && ZONES[state.zone][0]), top = [...rows].sort((a, b) => b.rank - a.rank).slice(0, 5);
+  const clearPlace = () => { set({ city: '', zone: '' }); $('.map [name=zoom]')?.focus(); };
   const ranked = list.map((e) => {
     const row = h('button.' + e.tier, { type: 'button', 'data-f': 'rank-' + e.key, 'data-open': e.key, onclick: () => openEvent(e), ...pointing((on) => light(e, on)) },
       h('b.num', null, e.score.toFixed(1)), h('span', null, named('span.name', e), h('span.meta', null, `${range(e.from, e.to)} · ${e.city || NO_CITY}${PICKS.due(e) ? ` · pitch by ${shortDay(pitchBy(e))}` : ''}`)));
     rowOf.set(e, row);
     return h('li', null, row);
   });
-  return [h('div.map', null, h('div.room', null, mapBox.canvas, h('div.pins', null, pins)),
+  return [h('div.map', null,
+    h('p.sr', null, `Map of Egypt: ${plural(list.length, 'event')} in ${plural(rows.filter((r) => !r.dim).length, 'place')}. Best scores: ${top.map((r) => `${r.name} ${r.ev[0].score.toFixed(1)}, ${plural(r.n, 'event')}`).join('; ')}. ${notes} The ranked list holds every event.`),
+    h('div.room', null, mapBox.canvas, h('div.pins', null, pins)),
     h('div.map-bar', null,
+      here && h('button.chip', { type: 'button', 'data-f': 'map-clear', 'aria-label': `Clear ${here}, show all Egypt`, onclick: clearPlace }, h('bdi', null, here), icon('close')),
       h('div.tiers', { role: 'group', 'aria-label': 'Priority' }, TIERS.map(([id, label, change]) => h('button.' + id, { type: 'button', 'data-f': 'tier-' + id, 'aria-pressed': tierOn[id], onclick: () => set(tierOn[id] ? { flag: '', pri: '' } : change) }, label, h('b', null, String(tierPool.filter(tierCount[id]).length))))),
       h('fieldset.seg', null, h('legend.sr', null, 'Map area'), zoom(false, 'All Egypt'), zoom(true, 'Cairo and Delta'))),
     h('section.rank', { 'aria-label': 'Ranked events' },
-      h('header', null, h('div', null, h('h2', null, state.city || (state.zone ? ZONES[state.zone][0] : 'Ranked'), h('span', null, String(list.length))), (state.city || state.zone) && h('button.btn.plain', { type: 'button', 'data-f': 'map-back', onclick: () => set({ city: '', zone: '' }) }, icon('prev'), 'All Egypt')), h('p.meta', null, notes)),
+      h('header', null, h('div', null, h('h2', null, state.city || (state.zone ? ZONES[state.zone][0] : 'Ranked'), h('span', null, String(list.length)))), h('p.meta', null, notes)),
       h('ol', { 'data-scroll': true, tabindex: '-1' }, ranked)))];
 }
 
@@ -906,11 +992,14 @@ function drawClashes(list) {
   }
   const lanes = [...weeks].sort((a, b) => a[0] - b[0]).filter(([, ev]) => !onlyClashes || ev.some((e) => clashes.has(e)));
   const unplaced = strong.filter((e) => !e.city && !e.is_online);
-  const pairs = new Set([...pool].flatMap((e) => (clashes.get(e) || []).map((o) => [e.key, o.key].sort().join())));
+  const met = new Map([...pool].flatMap((e) => (clashes.get(e) || []).map((o) => [[e.key, o.key].sort().join(), severity(e, o)])));
+  const levels = [2, 1, 0].map((level) => [level, [...met.values()].filter((x) => x === level).length]).filter(([, n]) => n);
+  const means = ['neither event is High', 'one event is High', 'both events are High'];
 
   return [
     h('div.lead-line.clashes', null,
-      h('p', null, h('b', null, String(pairs.size)), `${pairs.size === 1 ? 'clash' : 'clashes'} between events scoring 6.0 or more, in the same city on the same day`),
+      h('p', null, h('b', null, String(met.size)), `${met.size === 1 ? 'clash' : 'clashes'}: same city, same day, both scoring 6.0 or more`),
+      h('ul.levels', null, levels.map(([level, n]) => h('li.sev-' + level, null, h('b', null, `${n} ${SEVERITY[level].toLowerCase()}`), means[level]))),
       h('label.check', null, h('input', { type: 'checkbox', 'data-f': 'weeks', checked: onlyClashes, onchange: (ev) => { onlyClashes = ev.target.checked; render(); } }), h('span', null, 'Only weeks with a clash'))),
     unplaced.length > 0 && h('p.note', null, 'Not checked, because no city is stated: ', unplaced.map((e, i) => [i ? ', ' : '', h('button.link', { type: 'button', onclick: () => openEvent(e) }, e.title)])),
     !lanes.length && h('p.empty', null, 'No clash in this selection.'),
@@ -923,9 +1012,9 @@ function drawClashes(list) {
           today >= w && today < w + 7 && h('i.now-line', { '--at': (today - w + 0.5) / 7, 'data-say': 'Today' }),
           ev.sort((a, b) => a.from - b.from || (a.city || '').localeCompare(b.city || '') || b.score - a.score).map((e) => {
             const from = Math.max(e.from, w), to = Math.min(e.to, w + 6), others = clashes.get(e)?.length;
-            return h('button.block' + (others ? '.hit' : ''), {
+            return h('button.block' + (others ? '.hit.sev-' + worst(e) : ''), {
               type: 'button', 'data-f': `ev-${e.key}-${w}`, 'data-open': e.key, '--from': from - w + 1, '--len': to - from + 1, onclick: () => openEvent(e),
-            }, h('small', null, cityDot(e.zone), h('span.day-range', null, `${range(e.from, e.to)}, `), e.city || NO_CITY, h('b', null, e.score.toFixed(1))), named('span.name', e), others && h('span.clash', null, icon('clash'), h('span', { dir: 'auto' }, clashSays(e))));
+            }, h('small', null, cityDot(e.zone), h('span.day-range', null, `${range(e.from, e.to)}, `), e.city || NO_CITY, h('b', null, e.score.toFixed(1))), named('span.name', e), others && h('span.clash', null, icon('clash'), h('span', { dir: 'auto' }, h('b', null, `${clashName(e)}. `), clashSays(e))));
           })));
     }),
   ].flat().filter(Boolean);
@@ -933,6 +1022,11 @@ function drawClashes(list) {
 
 /* ---------- calendar: day, week, month ---------- */
 
+// A phone opens on the week, where every event can be read. The month is there to choose a day from.
+const narrow = matchMedia('(max-width: 767.98px)');
+const usualSpan = () => (narrow.matches ? 'week' : 'month');
+const setSpan = (id) => set({ cal: id === usualSpan() ? '' : id });
+narrow.addEventListener('change', () => radar && state.view === 'calendar' && render());
 const SPANS = { day: ['Day', 'D'], week: ['Week', 'W'], month: ['Month', 'M'] };
 
 const slot = (e, day, note) => h('button.slot.' + e.tier, { type: 'button', 'data-f': `cal-${e.key}-${day}`, 'data-open': e.key, dir: 'auto', lang: langOf(e.title), title: clashSays(e) || null, onclick: () => openEvent(e) }, h('span.t', null, e.title), (note || clashes.has(e)) && h('small', { dir: 'ltr', lang: 'en' }, clashes.has(e) && h('span.clash', null, icon('clash'), 'Clash'), note));
@@ -941,7 +1035,7 @@ const byHour = (a, b) => (hours(a) || '99').localeCompare(hours(b) || '99') || b
 const cairoHour = () => { const [hr, min] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }).format(new Date()).split(':'); return [`${hr}:${min}`, +hr + min / 60]; };
 
 function drawCalendar(list) {
-  const span = SPANS[state.cal] ? state.cal : 'month';
+  const span = SPANS[state.cal] ? state.cal : usualSpan();
   const on = (day) => list.filter((e) => onDay(e, day)).sort(ORDER.score);
   const min = Math.min(today, ...list.map((e) => e.from)), max = Math.max(...list.map((e) => e.to));
   const monthOf = (day) => { const p = parts(day); return [Date.UTC(p.y, p.m, 1) / 864e5, new Date(Date.UTC(p.y, p.m + 1, 0)).getUTCDate()]; };
@@ -967,7 +1061,7 @@ function drawCalendar(list) {
       h('button.btn', { type: 'button', 'data-f': 'today', disabled: today >= from && today <= to, onclick: () => go(today) }, 'Today'),
       h('button.btn', { type: 'button', 'data-f': 'prev', 'aria-label': `Previous ${span}`, disabled: from <= min, onclick: step(-1) }, icon('prev')),
       h('button.btn', { type: 'button', 'data-f': 'next', 'aria-label': `Next ${span}`, disabled: to >= max, onclick: step(1) }, icon('next')),
-      h('fieldset.seg', null, h('legend.sr', null, 'Calendar span'), Object.entries(SPANS).map(([id, [label, key]]) => h('label', null, h('input', { type: 'radio', name: 'span', value: id, 'data-f': 'span-' + id, checked: id === span, onchange: () => set({ cal: id === 'month' ? '' : id }) }), h('span', null, label, h('kbd', { 'aria-hidden': 'true' }, key)))))),
+      h('fieldset.seg', null, h('legend.sr', null, 'Calendar span'), Object.entries(SPANS).map(([id, [label, key]]) => h('label', null, h('input', { type: 'radio', name: 'span', value: id, 'data-f': 'span-' + id, checked: id === span, onchange: () => setSpan(id) }), h('span', null, label, h('kbd', { 'aria-hidden': 'true' }, key)))))),
     body({ on, first, length, week, go })];
 }
 
@@ -977,13 +1071,13 @@ function calMonth({ on, first, length, go }) {
     h('div.grid', null, DAYS.map((d) => h('span.dow', { 'aria-hidden': 'true' }, d)),
       Array.from({ length }, (_, i) => {
         const day = first + i, ev = on(day), room = ev.length === 3 ? 3 : 2;
-        return h('div.cell' + (day === today ? '.today' : '') + (ev.length ? '' : '.none'), { '--col': i === 0 ? parts(day).w + 1 : null },
-          h('button.pick', { type: 'button', 'data-f': 'day-' + day, 'aria-pressed': day === calDay, 'aria-label': `${longDay(day)}, ${plural(ev.length, 'event')}`, onclick: () => { go(day); if (!$('.cal .agenda').offsetParent || $('.cal .agenda').getBoundingClientRect().top > innerHeight - 120) $('.cal .agenda').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } },
+        return h('div.cell' + (day === today ? '.today' : '') + (ev.length ? '' : '.none'), { '--col': i === 0 ? parts(day).w + 1 : null, '--heat': Math.min(ev.reduce((n, e) => n + (e.score / 10) ** 2, 0) / 2.4, 1).toFixed(2) },
+          h('button.pick', { type: 'button', 'data-f': 'day-' + day, 'aria-pressed': day === calDay, 'aria-label': `${longDay(day)}, ${plural(ev.length, 'event')}`, onclick: () => { if (narrow.matches) { calDay = day; setSpan('day'); return; } go(day); if (!$('.cal .agenda').offsetParent || $('.cal .agenda').getBoundingClientRect().top > innerHeight - 120) $('.cal .agenda').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } },
             h('b', null, String(i + 1)), day === today && h('span', null, 'Today'), h('span.tx', { 'aria-hidden': 'true' }, ev.slice(0, 8).map((e) => h('i.' + e.tier)))),
           ev.slice(0, room).map((e) => slot(e, day, e.to > e.from && dayNote(e, day))),
           ev.length > room && h('button.slot.more', { type: 'button', onclick: () => { calDay = day; set({ cal: 'day' }); } }, `${ev.length - room} more`));
       })),
-    h('section.agenda', { 'aria-live': 'polite' }, h('h3', null, longDay(calDay)), agenda.length ? agenda.map((e) => entry(e, e.tier === 'low' ? 'slim' : 'row')) : h('p.meta', null, 'Free day. Nothing listed in this selection.')));
+    !narrow.matches && h('section.agenda', { 'aria-live': 'polite' }, h('h3', null, longDay(calDay)), agenda.length ? agenda.map((e) => entry(e, e.tier === 'low' ? 'slim' : 'row', true)) : h('p.meta', null, 'Free day. Nothing listed in this selection.')));
 }
 
 function calWeek({ on, week }) {
@@ -1012,7 +1106,7 @@ function calHours({ on }) {
     return { e, top, lane, tall: Math.max((ends(e) ?? top + 1) - top, 0.9) };
   });
   const loose = rest.length > 0 && h('div.untimed', null, h('p', null, timed.length ? 'All day, or no time stated' : 'No time stated'), rest.map((e) => slot(e, calDay, [dayNote(e, calDay), e.city].filter(Boolean).join(', '))));
-  if (lanes.length * 170 > $('#view').clientWidth - 62 - 2 * 16) return h('div.day-view', null, loose, h('div.agenda', null, timed.map((e) => entry(e, e.tier === 'low' ? 'slim' : 'row'))));
+  if (lanes.length * 170 > $('#view').clientWidth - 62 - 2 * 16) return h('div.day-view', null, loose, h('div.agenda', null, timed.map((e) => entry(e, e.tier === 'low' ? 'slim' : 'row', true))));
   const from = Math.floor(Math.min(...spots.map((s) => s.top))), to = Math.min(24, Math.ceil(Math.max(...spots.map((s) => s.top + s.tall))) + 1);
   const [say, hour] = cairoHour();
   return h('div.day-view', null, loose, timed.length > 0 && h('div.hours', null,
@@ -1023,14 +1117,16 @@ function calHours({ on }) {
 
 /* ---------- leads ---------- */
 
+// One organizer written two ways ("EDU GATE", "Edugate") is one row.
+const sameName = (name) => fold(name).replace(/[^\p{L}\p{N}]+/gu, '');
 function leadRows(list) {
   const rows = new Map();
   for (const e of list) {
-    const name = e.organizer.name || e.title;
-    const row = rows.get(name) || { name, known: Boolean(e.organizer.name), events: [], contacts: new Map() };
+    const name = e.organizer.name || e.title, key = sameName(name) || name;
+    const row = rows.get(key) || { name, known: Boolean(e.organizer.name), events: [], contacts: new Map() };
     row.events.push(e);
     for (const c of e.organizer.contacts) row.contacts.set(c.value, c);
-    rows.set(name, row);
+    rows.set(key, row);
   }
   for (const r of rows.values()) { r.contacts = [...r.contacts.values()]; r.best = Math.max(...r.events.map((e) => e.score)); }
   return [...rows.values()].sort((a, b) => b.best - a.best || b.contacts.length - a.contacts.length);
@@ -1048,7 +1144,12 @@ function searches(name) {
 function drawLeads(list) {
   const rows = leadRows(list);
   const withContact = rows.filter((r) => r.contacts.some(reaches)).length;
+  const find = list.filter((e) => e.priority === 'High' && !hasEnded(e) && !reach(e).length).sort(ORDER.due);
   return [
+    find.length > 0 && h('section.find-first', { 'aria-label': 'High priority without a contact' },
+      h('h2', null, 'High priority, no contact yet', h('span', null, String(find.length))), h('p.meta', null, 'Find these first. The nearest pitch deadline is on top.'),
+      h('ol', null, find.map((e) => h('li', null, h('b.num.' + e.tier, null, e.score.toFixed(1)), named('button.name', e, { type: 'button', 'data-f': 'find-' + e.key, 'data-open': e.key, onclick: () => openEvent(e) }),
+        h('span.meta' + (inTimeToPitch(e) ? '' : '.late'), null, inTimeToPitch(e) ? `pitch by ${shortDay(pitchBy(e))}, ${timeLeft(e)}` : `overdue, ${until(e)}`), h('span.searches', null, searches(e.organizer.name || e.title)))))),
     h('div.lead-line', null,
       h('p', null, h('b', null, `${withContact} of ${rows.length}`), ' organizers have a contact published on their own or the event page. For the rest, use the searches.'),
       h('button.btn', { type: 'button', onclick: () => exportLeads(rows) }, 'Export leads CSV')),
@@ -1067,22 +1168,35 @@ function drawLeads(list) {
           h('p.searches', null, h('small', null, 'Search'), searches(r.name))),
         h('button.btn', { type: 'button', onclick: () => openDock(first) }, icon('pen'), 'Pitch'));
     })),
-  ];
+  ].filter(Boolean);
 }
 
+// A spreadsheet runs text that starts like a formula. A leading quote stops that, as in the file the run writes.
+const csvCell = (v) => { const text = String(v ?? ''), safe = /^\s*[=+\-@]/.test(text) ? "'" + text : text; return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
+const csvFile = (name, lines) => download(name, 'text/csv;charset=utf-8', '\ufeff' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n') + '\r\n');
+
 function exportLeads(rows) {
-  const cell = (v) => {
-    const s = String(v ?? '');
-    return '"' + (/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""') + '"';
-  };
   const lines = [['organizer', 'organizer_stated', 'best_score', 'events', 'contact_type', 'contact', 'found_at']];
-  for (const r of rows) {
-    for (const c of r.contacts.length ? r.contacts : [{}]) {
-      lines.push([r.name, r.known ? 'yes' : 'no', r.best, r.events.map((e) => e.title).join(' | '), c.type, c.value, c.found_at]);
-    }
-  }
-  download('radar-leads.csv', 'text/csv;charset=utf-8', '\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n'));
+  for (const r of rows) for (const c of r.contacts.length ? r.contacts : [{}]) lines.push([r.name, r.known ? 'yes' : 'no', r.best, r.events.map((e) => e.title).join(' | '), c.type, c.value, c.found_at]);
+  csvFile('radar-leads.csv', lines);
   toast(`Exported ${plural(rows.length, 'organizer')}`);
+}
+
+// The same columns as events.csv, for the events on screen.
+const yes = (b) => (b ? 'True' : 'False');
+const COLUMNS = {
+  score: (e) => e.score.toFixed(1), priority: (e) => e.priority, title: (e) => e.published, category: (e) => e.category, start: (e) => e.start, end: (e) => e.end, more_dates: (e) => e.more_dates.join(', '),
+  city: (e) => e.city, venue: (e) => e.venue, is_online: (e) => yes(e.is_online), organizer: (e) => e.organizer.name, price_text: (e) => e.price_text, footfall: (e) => e.footfall?.number, event_url: (e) => e.event_url,
+  registration_url: (e) => e.registration_url, sources: (e) => e.sources.map((x) => x.name).join(', '), proof: (e) => e.proof.kind, is_last_seen: (e) => yes(e.is_last_seen), contacts: (e) => e.organizer.contacts.map((c) => c.value).join(', '),
+  action: (e) => e.action, first_seen: (e) => e.first_seen, last_seen: (e) => e.last_seen, id: (e) => e.id,
+};
+function exportCsv() {
+  csvFile('radar-events.csv', [Object.keys(COLUMNS), ...shownNow.map((e) => Object.values(COLUMNS).map((read) => read(e)))]);
+  toast(`Exported ${plural(shownNow.length, 'event')}`);
+}
+function exportIcs() {
+  download('radar-events.ics', 'text/calendar;charset=utf-8', ics(shownNow));
+  toast(`Exported ${plural(shownNow.length, 'event')}. Open the file to add them to a calendar.`);
 }
 
 /* ---------- event drawer ---------- */
@@ -1141,13 +1255,13 @@ function syncDrawer() {
 const closeButton = (d) => h('button.btn.x', { type: 'button', 'aria-label': 'Close', title: 'Close (Esc)', onclick: () => d.close() }, icon('close'));
 const fact = (label, ...value) => h('div', null, h('dt', null, label), h('dd', null, ...value));
 
-// The three things a pitch depends on, first in the drawer: until when, to whom, and whether the event is real.
+// The three things a pitch depends on, high in the drawer: until when, to whom, and whether the event is real.
 function deadline(e) {
   if (e.from === null) return ['No date yet', 'the organizer gave none'];
   if (hasEnded(e)) return ['Ended', shortDay(e.to)];
   if (e.is_online) return ['Online only', `no booth, ${until(e)}`];
   const left = pitchBy(e) - today;
-  return left < 0 ? [`Was ${shortDay(pitchBy(e))}`, `event is ${until(e)}`] : [longDay(pitchBy(e)), left ? `${plural(left, 'day')} left` : 'last day'];
+  return left < 0 ? ['Overdue', `was ${shortDay(pitchBy(e))}, event ${until(e)}`] : [longDay(pitchBy(e)), left ? `${plural(left, 'day')} left` : 'last day'];
 }
 const isEmail = (v) => /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(v || '');
 const contactName = (c) => (isEmail(c.value) ? 'Email' : c.type === 'whatsapp' ? 'WhatsApp' : c.type[0].toUpperCase() + c.type.slice(1));
@@ -1158,7 +1272,7 @@ function essentials(e) {
   const [by, note] = deadline(e), to = bestContacts(e), at = e.proof.checked_at;
   const cell = (label, main, sub, cls = '') => h('div' + cls, null, h('dt', null, label), h('dd', null, h('b', null, main), h('small', null, sub)));
   return h('dl.essentials', null,
-    cell('Pitch by', by, note, PICKS.due(e) ? '.due' : ''),
+    cell('Pitch by', by, note, by === 'Overdue' ? '.late' : PICKS.due(e) ? '.due' : ''),
     cell('Contact', to.length ? contactLink(to[0], contactName(to[0])) : 'None stated', to.length > 1 ? `and ${to.length - 1} more` : to.length ? 'on its own page' : 'search links below'),
     cell('Proof', out(e.proof.url, host(e.proof.url)), e.is_last_seen ? `last seen ${shortDay(dayOf(e.last_seen))}` : `checked ${shortDay(dayOf(at))}`));
 }
@@ -1167,28 +1281,19 @@ function drawEvent(d, e) {
   const counted = radar.events.includes(e);
   const own = [...(clashes.get(e) || [])].sort(ORDER.score), at = shownNow.indexOf(e);
   const move = (by, label, id) => h('button.btn', { type: 'button', 'aria-label': label, title: `${label} (${by > 0 ? 'J' : 'K'})`, disabled: at < 0 || !shownNow[at + by], onclick: () => walk(by) }, icon(id));
+  const say = (text) => h('bdi', { lang: langOf(text) }, text);
   put(d, [
-    h('header', null, h('p', null, scoreRing(e), h('span', null, `${e.category}${counted ? '' : ', on Horizon'}`)), at >= 0 && [move(-1, 'Previous event', 'prev'), move(1, 'Next event', 'next')],
+    h('header', null, h('p', null, scoreBadge(e), h('span', null, `${e.category}${counted ? '' : ', on Horizon'}`)), at >= 0 && [move(-1, 'Previous event', 'prev'), move(1, 'Next event', 'next')],
       h('button.btn', { type: 'button', 'aria-label': 'Copy link', title: 'Copy link', onclick: () => copyLink(e) }, icon('link')), closeButton(d)),
+    e.from !== null && art(e),
     named('h2', e, { id: 'drawer-title', tabindex: '-1', autofocus: true }),
+    h('p.when', null, h('b', null, e.from === null ? say(e.when_text || 'Date not announced') : `${e.from === e.to ? longDay(e.from) : range(e.from, e.to)} ${parts(e.from).y}`), e.from !== null && `, ${hours(e) || 'time not stated'}`, h('br'), cityDot(e.zone), say(place(e))),
+    h('p.why.' + e.tier, null, h('b', null, `Why ${e.score.toFixed(1)}: `), e.score_reasons.join(' · ')),
     essentials(e),
     h('div.acts.pin-low', null,
       h('button.btn.main', { type: 'button', 'data-f': 'pitch', onclick: () => openDock(e) }, icon('pen'), hasDraft(e) ? 'Open your draft' : 'Write a pitch'),
       isWeb(e.event_url) && h('a.btn', { href: e.event_url, target: '_blank', rel: 'noopener noreferrer' }, 'Official page', icon('open')),
-      counted && h('button.btn.star', { type: 'button', 'aria-pressed': stars().has(e.id), onclick: (ev) => star(e, ev.currentTarget) }, icon('star'), 'Shortlist')),
-    own.length > 0 && h('section.clash-box', null, h('h3', null, icon('clash'), `Clashes in ${e.city}`),
-      h('ul', null, own.map((o) => h('li', null, named('button.link', o, { type: 'button', onclick: () => openEvent(o) }), ` ${range(o.from, o.to)}`)))),
-    h('section', null, h('dl', null,
-      fact('When', h('b', null, e.from === null ? e.when_text || 'Date not announced' : `${e.from === e.to ? longDay(e.from) : range(e.from, e.to)} ${parts(e.from).y}`), e.from !== null && `, ${hours(e) || 'time not stated'}`),
-      fact('Where', cityDot(e.zone), h('bdi', { lang: langOf(place(e)) }, place(e))),
-      fact('Organizer', e.organizer.name ? h('bdi', { lang: langOf(e.organizer.name) }, e.organizer.name) : 'Not stated'),
-      fact('Price', e.price_text || 'Not stated'),
-      fact('Attendance', e.footfall ? [`${e.footfall.number.toLocaleString('en')} stated on `, out(e.footfall.source, host(e.footfall.source))] : 'Not stated'),
-      e.when_text && fact('Date as published', e.when_text),
-      e.more_dates.length > 0 && fact('More dates', e.more_dates.map((x) => shortDay(dayOf(x))).join(', ')))),
-    h('section.reason.' + e.tier, null, h('h3', null, `Why ${e.score.toFixed(1)}`),
-      h('ul.reasons', null, e.score_reasons.map((r) => h('li', null, r))),
-      h('p.action', null, e.action)),
+      counted && h('button.btn.star', { type: 'button', 'aria-pressed': stars().has(e.id), title: 'Saved in this browser only', onclick: (ev) => star(e, ev.currentTarget) }, icon('star'), 'Shortlist')),
     h('section.contacts', null, h('h3', null, 'Contacts'),
       e.organizer.contacts.length
         ? h('ul', null, e.organizer.contacts.map((c) => h('li', null, contactLink(c), isWeb(c.found_at) && h('small', null, 'found on ', out(c.found_at, host(c.found_at))))))
@@ -1196,13 +1301,22 @@ function drawEvent(d, e) {
       h('p.searches', null, h('span.meta', null, 'Search'), searches(e.organizer.name || e.title))),
     h('section', null, h('h3', null, 'Proof'), h('dl', null,
       fact('Checked', `${e.proof.kind}, ${shortDay(dayOf(e.proof.checked_at))} ${clock(e.proof.checked_at)}. `, out(e.proof.url, host(e.proof.url))),
-      fact('Found on', e.sources.map((s, i) => [i ? ', ' : '', out(s.url, s.name)])),
-      fact('First seen', shortDay(dayOf(e.first_seen))),
-      e.is_last_seen && fact('Expires', `${staleSays(e)}.`))),
+      fact('Found on', e.sources.map((s, i) => [i ? ', ' : '', out(s.url, say(s.name))])),
+      fact('Seen', `first ${shortDay(dayOf(e.first_seen))}, last ${shortDay(dayOf(e.last_seen))} ${clock(e.last_seen)}`),
+      e.is_last_seen && fact('Expires', h('span.late', null, `${staleSays(e)}.`)))),
+    h('section', null, h('h3', null, 'Price and audience'), h('dl', null,
+      fact('Price', say(e.price_text || 'Not stated')),
+      fact('Attendance', e.footfall ? [`${e.footfall.number.toLocaleString('en')} stated on `, out(e.footfall.source, host(e.footfall.source))] : 'Not stated'),
+      fact('Organizer', say(e.organizer.name || 'Not stated')),
+      e.when_text && fact('Date as published', say(e.when_text)),
+      e.more_dates.length > 0 && fact('More dates', e.more_dates.map((x) => shortDay(dayOf(x))).join(', '))),
+      h('p.action', null, e.action)),
+    own.length > 0 && h('section.clash-box', null, h('h3', null, icon('clash'), `${clashName(e)} in ${e.city}`),
+      h('ul', null, own.map((o) => h('li', null, h('b.num.' + o.tier, null, o.score.toFixed(1)), ' ', named('button.link', o, { type: 'button', onclick: () => openEvent(o) }), ` ${range(o.from, o.to)}, ${SEVERITY[severity(e, o)].toLowerCase()}`)))),
     (e.from !== null || isWeb(e.registration_url)) && h('section', null, h('h3', null, 'Save the date'), h('div.acts', null,
       isWeb(e.registration_url) && h('a.btn', { href: e.registration_url, target: '_blank', rel: 'noopener noreferrer' }, 'Register'),
       e.from !== null && h('a.btn', { href: googleCalendar(e), target: '_blank', rel: 'noopener noreferrer' }, 'Google Calendar'),
-      e.from !== null && h('button.btn', { type: 'button', onclick: () => download('event.ics', 'text/calendar;charset=utf-8', ics(e)) }, 'Apple Calendar'))),
+      e.from !== null && h('button.btn', { type: 'button', onclick: () => download('event.ics', 'text/calendar;charset=utf-8', ics([e])) }, 'Apple Calendar'))),
     e.changed && h('section', null, h('h3', null, 'Changed'), h('ul', null, e.changed.what.map(([k, was, now]) => h('li', null,
       `${k[0].toUpperCase() + k.slice(1)} was `, h('bdi', null, k === 'date' ? longDay(dayOf(was)) : was), ', now ', h('b', null, h('bdi', null, k === 'date' ? longDay(dayOf(now)) : now)))),
     h('li', null, `Noticed ${shortDay(dayOf(e.changed.at))}`))),
@@ -1237,8 +1351,8 @@ function readDrafts() {
   try { saved = JSON.parse(store.get('drafts') || 'null'); } catch (e) { /* unreadable, so there are none */ }
   // Earlier versions kept one draft under another name.
   if (!saved && store.get('draft')) { try { const one = JSON.parse(store.get('draft')); saved = { at: one.key, all: { [one.key]: one } }; store.set('draft', ''); } catch (e) { /* unreadable */ } }
-  drafts = {};
-  for (const [k, d] of Object.entries(saved?.all || {})) if (byKey.has(k) && typeof d?.text === 'string') drafts[k] = { ...d, key: k };
+  drafts = {}; // a draft whose event left the list stays saved, in case the event comes back
+  for (const [k, d] of Object.entries(saved?.all || {})) if (typeof d?.text === 'string') drafts[k] = { ...d, key: k };
   draft = drafts[saved?.at] || null;
   folded = true;
 }
@@ -1360,14 +1474,17 @@ function googleCalendar(e) {
   });
 }
 
-function ics(e) {
-  const [a, b, whole] = calendarDates(e);
-  const esc = (s) => s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, '\\$&');
-  // The format limits lines to 75 bytes; 35 characters is safe for Arabic and emoji.
-  const wrap = (line) => [...line].reduce((acc, c, i) => acc + (i && i % 35 === 0 ? '\r\n ' : '') + c, '');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Egypt B2C RADAR//EN', 'BEGIN:VEVENT', `UID:${e.key}@egypt-b2c-radar`, `DTSTAMP:${utc(radar.generated_at)}`,
-    `DTSTART${whole ? ';VALUE=DATE' : ''}:${a}`, b !== a && `DTEND${whole ? ';VALUE=DATE' : ''}:${b}`,
-    `SUMMARY:${esc(e.title)}`, `LOCATION:${esc(place(e))}`, `URL:${e.event_url}`, 'END:VEVENT', 'END:VCALENDAR', ''].filter((l) => l !== false).map(wrap).join('\r\n');
+function ics(events) {
+  const esc = (text) => text.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[,;]/g, '\\$&');
+  // The format limits a line to 75 bytes, and an Arabic letter or an emoji takes several.
+  const size = (c) => { const code = c.codePointAt(0); return code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4; };
+  const wrap = (line) => { let text = '', used = 0; for (const c of line) { if (used + size(c) > 74) { text += '\r\n '; used = 1; } text += c; used += size(c); } return text; };
+  const one = (e) => {
+    const [a, b, whole] = calendarDates(e);
+    return ['BEGIN:VEVENT', `UID:${e.key}@egypt-b2c-radar`, `DTSTAMP:${utc(radar.generated_at)}`, `DTSTART${whole ? ';VALUE=DATE' : ''}:${a}`, b !== a && `DTEND${whole ? ';VALUE=DATE' : ''}:${b}`,
+      `SUMMARY:${esc(e.title)}`, `LOCATION:${esc(place(e))}`, `URL:${e.event_url}`, 'END:VEVENT'];
+  };
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Egypt B2C RADAR//EN', ...events.flatMap(one), 'END:VCALENDAR', ''].filter((l) => l !== false).map(wrap).join('\r\n');
 }
 
 /* ---------- sources and display panel ---------- */
@@ -1414,7 +1531,9 @@ function openPanel() {
       h('label.check', null, h('input', { type: 'checkbox', checked: isDense(), onchange: toggleDensity }), h('span', null, 'Compact rows')),
       flatBecause() ? h('p.meta', null, `The map is drawn flat because ${flatBecause()}.`)
         : h('label.check', null, h('input', { type: 'checkbox', checked: store.get('3d') !== 'off', onchange: (ev) => { store.set('3d', ev.target.checked ? 'on' : 'off'); if (ev.target.checked) location.reload(); else stage?.goFlat('off'); } }), h('span', null, '3D map'))),
-    h('section', null, h('h3', null, `Download all ${radar.events.length} events`), h('div.acts', null,
+    h('section', null, h('h3', null, `Download the ${plural(shownNow.length, 'event')} shown`), h('div.acts', null,
+      h('button.btn', { type: 'button', onclick: exportCsv }, 'CSV'), h('button.btn', { type: 'button', onclick: exportIcs }, 'Calendar (ICS)')),
+      h('h3', null, `Download all ${radar.events.length} events`), h('div.acts', null,
       h('a.btn', { href: 'events.xlsx', download: true }, 'Excel'), h('a.btn', { href: 'events.csv', download: true }, 'CSV'),
       h('button.btn', { type: 'button', onclick: () => exportLeads(leadRows(radar.events)) }, 'Leads CSV'))),
     h('section', null, h('h3', null, 'Team tools'), h('div.acts', null, h('button.btn', { type: 'button', onclick: () => openTeam() }, 'Add an event'),
@@ -1487,7 +1606,7 @@ async function scrapeNow() {
   } finally {
     running = false;
     button.classList.remove('busy');
-    show('Scrape now');
+    show('Scrape');
   }
 }
 
@@ -1651,11 +1770,15 @@ const eventActions = (e) => [
   e.city && { label: `Show ${e.city} on the map`, id: 'map', run: () => set({ view: 'map', city: e.city, zone: '' }, true) },
 ].filter(Boolean);
 
+const recents = () => store.get('recent').split('\n').filter(Boolean);
+const keepRecent = (text) => { const q = text.replace(/\s+/g, ' ').trim(); if (q.length > 1) store.set('recent', [q, ...recents().filter((x) => fold(x) !== fold(q))].slice(0, 4).join('\n')); };
+
 // Groups keep their order, except that a view or command you type by name comes before the events.
 function paletteResults(q) {
   const words = fold(q).split(' ').filter(Boolean);
   const hit = (s) => words.every((w) => s.includes(w));
   if (actionsFor) return eventActions(actionsFor).filter((a) => hit(fold(a.label))).map((a) => ({ group: 'Actions', ...a }));
+  const recent = words.length ? [] : recents().map((text) => ({ group: 'Recent searches', label: text, id: 'search', stay: true, run: () => { $('#palette-q').value = text; pickAt = 0; drawPalette(); $('#palette-q').focus(); } }));
   const views = Object.entries(VIEWS).map(([id, l], i) => ({ group: 'Views', label: l, id, key: String(i + 1), run: () => set({ view: id }, state.view !== id) }));
   const commands = [
     ...['due', 'star', 'draft'].map((id) => [ONLY[id], () => set({ only: id }), 'filter']),
@@ -1664,6 +1787,8 @@ function paletteResults(q) {
     ['Scrape now', scrapeNow, 'scrape'],
     ['Add an event', () => openTeam(), 'plus'],
     ['Sources and downloads', openPanel, 'panel'],
+    ['Download the events shown, CSV', exportCsv, 'down'],
+    ['Download the events shown, ICS', exportIcs, 'date'],
     ...Object.entries(THEMES).map(([id, l]) => [`${l} theme`, () => setTheme(id), 'theme']),
     ['Compact or roomy rows', toggleDensity, 'dense', 'D'],
     ['Keyboard shortcuts', openKeys, 'dense', '?'],
@@ -1674,7 +1799,7 @@ function paletteResults(q) {
   const events = found.map((e) => ({ group: words.length || !PICKS.due(e) ? 'Events' : 'Events to pitch this week', label: e.title, e, run: () => openEvent(e) }));
   const others = [...views, ...commands].filter((c) => hit(fold(`${c.label} ${c.group}`)));
   const byName = words.length > 0 && others.some((c) => fold(c.label).startsWith(words.join(' ')));
-  return byName ? [...others, ...events] : [...events, ...others];
+  return byName ? [...others, ...events] : [...events, ...recent, ...others];
 }
 
 function drawPalette() {
@@ -1683,8 +1808,8 @@ function drawPalette() {
   let group;
   $('#palette-list').replaceChildren(...(options.length ? options.flatMap((o, i) => {
     const row = h('li' + (o.e ? '.' + o.e.tier : ''), { role: 'option', id: 'opt-' + i, 'aria-selected': i === pickAt, onclick: () => choose(i) },
-      o.e ? h('b.num', null, h('span.sr', null, 'Score '), o.e.score.toFixed(1)) : icon(o.id), h('span', { dir: 'auto', lang: langOf(o.label) }, o.label),
-      o.key ? h('kbd', null, o.key) : o.e && h('small', null, [o.e.from === null ? o.e.when_text || 'No date' : shortDay(o.e.from), o.e.city].filter(Boolean).join(' · ')));
+      o.e ? h('i.mark', { 'aria-hidden': 'true' }) : icon(o.id), h('span', { dir: 'auto', lang: langOf(o.label) }, o.label),
+      o.key ? h('kbd', null, o.key) : o.e && [h('small', null, [o.e.from === null ? o.e.when_text || 'No date' : shortDay(o.e.from), o.e.city].filter(Boolean).join(' · ')), h('b.num', null, h('span.sr', null, 'Score '), o.e.score.toFixed(1))]);
     if (o.group === group) return [row];
     group = o.group;
     return [h('li.head', { role: 'presentation' }, group), row];
@@ -1700,7 +1825,8 @@ function drawPalette() {
 function choose(i) {
   const o = options[i];
   if (!o) return;
-  $('#palette').close();
+  if (!actionsFor && !o.stay && o.e) keepRecent($('#palette-q').value);
+  if (!o.stay) $('#palette').close();
   o.run();
 }
 
@@ -1744,23 +1870,21 @@ $('#filters').addEventListener('input', (ev) => {
   const { name, value } = ev.target;
   if (radar && name) set(MEANS[name] ? MEANS[name](value) : { [name]: value });
 });
-// Where the row has no room for every field they open as a sheet in the top layer. It is the same set of fields.
-const sheetFilters = matchMedia('(max-width: 1359.98px)');
-// The panel opens under its button, or as high as it must to fit.
+// The panel opens under its button, or as high as it must to fit. On a phone it is a sheet.
 $('#fields').addEventListener('beforetoggle', () => {
   const at = $('#more-filters').getBoundingClientRect();
-  $('#fields').style.setProperty('--top', `${Math.max(8, Math.min(at.bottom + 8, innerHeight - 488))}px`); $('#fields').style.setProperty('--left', `${at.left}px`);
+  $('#fields').style.setProperty('--top', `${Math.max(8, Math.min(at.bottom + 8, innerHeight - 440))}px`); $('#fields').style.setProperty('--left', `${Math.min(at.left, innerWidth - 416)}px`);
 });
-const placeFields = () => { const f = $('#fields'); if (sheetFilters.matches) f.setAttribute('popover', 'auto'); else f.removeAttribute('popover'); };
-placeFields();
-sheetFilters.addEventListener('change', placeFields);
 $('#more-filters').addEventListener('click', () => $('#fields').togglePopover());
 $('#fields').addEventListener('toggle', (ev) => { $('#more-filters').setAttribute('aria-expanded', ev.newState === 'open'); });
-$('#sheet-show').addEventListener('click', () => { $('#fields').hidePopover(); $('#filters').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); });
+$('#sheet-show').addEventListener('click', () => { $('#fields').hidePopover(); $('.shelf').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); });
 $('#sheet-clear').addEventListener('click', clearFilters);
-$('#fresh').addEventListener('click', () => radar && openPanel());
+for (const id of ['#fresh', '#trust', '#stale']) $(id).addEventListener('click', () => radar && openPanel());
+$('#mini').addEventListener('click', () => { if (!radar) return; set({ view: 'map' }, true); scrollTo(0, 0); });
+$('#csv').addEventListener('click', () => radar && exportCsv());
+$('#ics').addEventListener('click', () => radar && exportIcs());
+document.addEventListener('visibilitychange', lookForNew);
 calm.addEventListener('change', () => stage?.setCalm(calm.matches));
-new ResizeObserver(() => radar && drawFlags()).observe($('#flags'));
 $('#clear').addEventListener('click', clearFilters);
 $('#open-palette').addEventListener('click', openPalette);
 $('#open-panel').addEventListener('click', () => radar && openPanel());
@@ -1822,7 +1946,7 @@ function walk(by) {
 
 const ONE_KEY = {
   j: () => walk(1), k: () => walk(-1), d: toggleDensity, '?': openKeys,
-  f: () => { if (sheetFilters.matches) $('#fields').showPopover(); $('#filters').elements.city.focus(); },
+  f: () => { $('#fields').showPopover(); $('#filters').elements.when.focus(); },
   t: () => nextTheme(),
 };
 addEventListener('keydown', (ev) => {
@@ -1830,7 +1954,7 @@ addEventListener('keydown', (ev) => {
   const dialog = $('dialog:modal');
   const key = ev.key.toLowerCase();
   if (dialog && !(dialog.id === 'drawer' && (key === 'j' || key === 'k'))) return;
-  if (state.view === 'calendar' && !dialog && { d: 1, w: 1, m: 1 }[key]) { ev.preventDefault(); set({ cal: { d: 'day', w: 'week', m: '' }[key] }); return; }
+  if (state.view === 'calendar' && !dialog && { d: 1, w: 1, m: 1 }[key]) { ev.preventDefault(); setSpan({ d: 'day', w: 'week', m: 'month' }[key]); return; }
   const view = Object.keys(VIEWS)[+ev.key - 1];
   if (!ONE_KEY[key] && !view) return;
   ev.preventDefault();
@@ -1873,6 +1997,7 @@ addEventListener('keydown', (ev) => {
 $('#dock').addEventListener('close', () => { const kept = draft?.edited; draft = null; keepDrafts(); draftsMoved(); if (kept) toast('Draft kept in this browser'); });
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (ev) => { if (ev.target === d && d.matches(':modal')) d.close(); });
 $('#drawer').addEventListener('close', (ev) => {
+  if (ev.target.open) return;
   makeRoom(false);
   markOpen();
   // The list may have been redrawn while the drawer was open, so find the same button again.
@@ -1880,6 +2005,7 @@ $('#drawer').addEventListener('close', (ev) => {
   if (leaving || ev.target.open || !new URLSearchParams(location.search).has('e')) return;
   if (history.state?.drawer) { leaving = true; history.back(); } else history.replaceState(null, '', urlFor(state));
 });
+sideBySide.addEventListener('change', () => { const d = $('#drawer'); if (d.open) { d.close(); makeRoom(false); syncDrawer(); } });
 addEventListener('popstate', () => { leaving = false; if (radar) { readUrl(); syncDrawer(); } });
 
 load().then(() => { if (radar) { readClip(); readShare(); } });

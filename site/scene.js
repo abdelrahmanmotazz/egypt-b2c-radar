@@ -7,24 +7,7 @@ const TONES = ['--tick', '--coast', '--blue', '--amber', '--mid', '--low'];
 const T = Object.fromEntries(TONES.map((name, i) => [name.slice(2), i]));
 const TIER = { flag: T.amber, high: T.blue, medium: T.mid, low: T.low };
 
-/* ---------- Egypt: outline, Nile and one point per governorate, as [longitude, latitude] ---------- */
-
-const EGYPT = [[25.15, 31.65], [25.9, 31.62], [26.6, 31.48], [27.24, 31.37], [28, 31.08], [28.9, 30.84], [29.5, 30.93], [29.9, 31.2], [30.05, 31.32], [30.37, 31.5], [30.9, 31.58], [31.1, 31.6],
-  [31.55, 31.46], [31.85, 31.53], [32.3, 31.27], [32.75, 31.05], [33.1, 31.13], [33.6, 31.12], [33.8, 31.15], [34.22, 31.32], [34.27, 31.22], [34.55, 30.4], [34.9, 29.49], [34.67, 28.97], [34.52, 28.5],
-  [34.43, 28], [34.25, 27.73], [33.9, 27.98], [33.6, 28.24], [33.2, 28.6], [32.95, 29.05], [32.72, 29.5], [32.58, 29.97], [32.35, 29.6], [32.62, 29.1], [32.8, 28.7], [33.06, 28.35], [33.5, 27.85],
-  [33.58, 27.6], [33.83, 27.25], [33.95, 26.73], [34.3, 26.1], [34.9, 25.06], [35.15, 24.6], [35.48, 23.95], [35.78, 23.92], [35.52, 23.5], [35.7, 22.95], [36.2, 22.6], [36.87, 22], [31.5, 22], [25, 22],
-  [25, 29.2], [24.72, 30.1], [24.97, 30.8], [24.87, 31.35]];
-const NILE = [[31.35, 22], [31.6, 22.35], [32.1, 22.65], [32.6, 22.85], [32.85, 23.4], [32.88, 23.97], [32.93, 24.47], [32.87, 24.98], [32.55, 25.29], [32.64, 25.69], [32.72, 26.16], [32.24, 26.05],
-  [31.9, 26.33], [31.7, 26.55], [31.5, 26.77], [31.18, 27.18], [30.85, 27.73], [30.75, 28.1], [30.85, 28.6], [31.1, 29.07], [31.25, 29.5], [31.23, 30.04], [31.12, 30.18]];
-const BRANCHES = [[[31.12, 30.18], [30.85, 30.45], [30.78, 30.8], [30.65, 31.1], [30.37, 31.46]], [[31.12, 30.18], [31.18, 30.46], [31.25, 30.75], [31.38, 31.05], [31.65, 31.3], [31.84, 31.5]]];
-// Cairo and Giza share one city, so Giza is drawn a little to the west of its true place.
-export const PLACES = {
-  Cairo: [31.3, 30.05], Giza: [30.86, 29.86], Alexandria: [29.95, 31.13], 'North Coast': [28.95, 30.78], Dakahlia: [31.4, 31.05], Gharbia: [30.98, 30.78], Sharqia: [31.62, 30.62], 'Kafr El Sheikh': [30.93, 31.2],
-  Qalyubia: [31.2, 30.42], Menoufia: [30.9, 30.5], Beheira: [30.45, 30.95], Damietta: [31.8, 31.42], 'Port Said': [32.25, 31.2], Ismailia: [32.25, 30.6], Suez: [32.45, 30.02], Fayoum: [30.75, 29.3],
-  'Beni Suef': [31.05, 29.02], Minya: [30.7, 28.1], Assiut: [31.15, 27.18], Sohag: [31.68, 26.56], Qena: [32.7, 26.17], Luxor: [32.6, 25.69], Aswan: [32.85, 24.09], 'Red Sea': [33.7, 27.2],
-  'New Valley': [28.4, 26], 'South Sinai': [34.15, 28.15], Matrouh: [27.2, 31.25], 'North Sinai': [33.8, 31.02],
-};
-const flat = ([lon, lat]) => [(lon - 30.6) * 0.887, -(lat - 26.9)];
+// EGYPT, NILE, BRANCHES, PLACES and flat() come from art.js, because the small map on the first screen draws the same country.
 
 /* ---------- small maths ---------- */
 
@@ -78,22 +61,30 @@ const inside = (ring, x, y) => ring.reduce((odd, [ax, ay], i) => {
 }, false);
 const COAST = EGYPT.map(flat);
 
-// Egypt itself: a lattice of short ticks inside the border, the border and the Nile.
-function addEgypt(list, step = 0.22) {
-  for (let z = -5; z < 5; z += step) for (let x = -5; x < 6; x += step) {
-    if (inside(COAST, x, z)) list.add([x, 0, z], [0, 0, -step * 0.36], T.tick, 0.95, 1.1);
+// The ground, as level lines that rise where the events are. hills: [x, z, height]. The border and the Nile lie on it.
+const STEP = [0.17, 0.15];
+const LATTICE = (() => { const out = []; for (let z = -8.5; z < 7; z += STEP[1]) for (let x = -12; x < 12; x += STEP[0]) { const land = inside(COAST, x, z); if (land || !(Math.round(z / STEP[1]) % 3)) out.push([x, z, land]); } return out; })();
+function addGround(list, hills) {
+  const height = (x, z) => hills.reduce((y, [cx, cz, top]) => { const d = (x - cx) ** 2 + (z - cz) ** 2; return d > 2.6 ? y : y + top * Math.exp(-d * 3.1); }, 0);
+  for (const [x, z, land] of LATTICE) {
+    const y = height(x, z);
+    list.add([x, y, z], [STEP[0], height(x + STEP[0], z) - y, 0], y > 0.16 ? T.blue : land ? T.coast : T.tick, land ? 0.34 + Math.min(y, 0.5) * 1.1 : 0.3, land ? 0.8 : 0.6);
   }
   const chain = (line, tone, alpha, width, closed) => line.forEach((p, i) => {
     const q = line[i + 1] || (closed && line[0]);
-    if (q) list.add([p[0], 0.002, p[1]], [q[0] - p[0], 0, q[1] - p[1]], tone, alpha, width);
+    if (q) for (let k = 0; k < 4; k++) {
+      const [x, X] = [k, k + 1].map((n) => towards(p[0], q[0], n / 4)), [z, Z] = [k, k + 1].map((n) => towards(p[1], q[1], n / 4)), y = height(x, z) + 0.01;
+      list.add([x, y, z], [X - x, height(X, Z) + 0.01 - y, Z - z], tone, alpha, width);
+    }
   });
-  chain(COAST, T.coast, 0.9, 1.3, true);
-  for (const line of [NILE, ...BRANCHES]) chain(line.map(flat), T.coast, 0.9, 2);
+  chain(COAST, T.coast, 0.95, 1.2, true);
+  for (const line of [NILE, ...BRANCHES]) { chain(line.map(flat), T.blue, 0.16, 5); chain(line.map(flat), T.blue, 0.95, 1.5); }
+  return height;
 }
 
 /* ---------- shaders ---------- */
 
-const HEAD = '#version 300 es\nprecision highp float;\n';
+const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n';
 const TICK_V = `${HEAD}uniform mat4 u_view; uniform vec2 u_size; uniform float u_px; uniform vec3 u_tone[${TONES.length}];
 in vec2 a_end; in vec3 a_at, a_way, a_ink; out vec4 v_color;
 void main() {
@@ -106,6 +97,35 @@ void main() {
   v_color = vec4(u_tone[int(a_ink.x)] * a_ink.y, a_ink.y);
 }`;
 const TICK_F = `${HEAD}in vec4 v_color; out vec4 color; void main() { color = v_color; }`;
+
+// The first screen's Egypt. u_kind: 0 ground, 1 the core of a beam, 2 the light around it, 3 the spark at its tip.
+// u_wave is the radar wave: centre x and z, how far it has come, and its strength. Ground rises under it and beams grow after it.
+const FIELD_V = `${HEAD}uniform mat4 u_view; uniform vec2 u_size; uniform float u_px; uniform vec3 u_tone[${TONES.length}]; uniform int u_kind; uniform vec4 u_wave; uniform vec3 u_fog;
+in vec2 a_end; in vec3 a_at, a_way, a_ink; out vec2 v_at; out vec3 v_tone; out float v_ink;
+float crest(vec2 p) { float d = (distance(p, u_wave.xy) - u_wave.z) / 0.42; return u_wave.w * exp(-d * d); }
+void main() {
+  vec3 at = a_at, tip = a_at + a_way;
+  float lit = 0.0;
+  if (u_kind == 0) { lit = crest(at.xz); at.y += lit * 0.34; tip.y += crest(tip.xz) * 0.34; }
+  else { float grown = smoothstep(0.0, 1.3, u_wave.z - distance(at.xz, u_wave.xy)); tip = at + a_way * grown; lit = crest(at.xz) * 0.6; }
+  vec4 foot = u_view * vec4(at, 1.0), top = u_view * vec4(tip, 1.0);
+  v_at = a_end; v_tone = mix(u_tone[int(a_ink.x)], u_tone[2], u_kind == 0 ? min(lit, 0.85) : 0.0);
+  v_ink = min(a_ink.y * smoothstep(u_fog.y, u_fog.x, foot.w) * (1.0 + lit * 2.2), 1.0);
+  if (foot.w < 0.3 || top.w < 0.3) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
+  vec2 a = foot.xy / foot.w, b = top.xy / top.w;
+  if (u_kind == 3) { v_at = vec2(a_end.x * 2.0 - 1.0, a_end.y); gl_Position = vec4(b + v_at * a_ink.z * u_px / u_size, 0.0, 1.0); return; }
+  vec2 way = (b - a) * u_size;
+  way = length(way) > 1e-3 ? normalize(way) : vec2(0.0, 1.0);
+  gl_Position = vec4(mix(a, b, a_end.x) + vec2(-way.y, way.x) * a_end.y * a_ink.z * u_px / u_size, 0.0, 1.0);
+}`;
+const FIELD_F = `${HEAD}uniform int u_kind; uniform vec3 u_fog; in vec2 v_at; in vec3 v_tone; in float v_ink; out vec4 color;
+void main() {
+  float a = v_ink;
+  if (u_kind == 1) a *= mix(0.3, 1.0, v_at.x);
+  if (u_kind == 2) a *= exp(-4.5 * v_at.y * v_at.y) * (1.0 - v_at.x * 0.55) * 0.34;
+  if (u_kind == 3) { float d = dot(v_at, v_at); a *= (exp(-4.0 * d) * 0.55 + smoothstep(0.05, 0.03, d)) * smoothstep(1.0, 0.7, d); }
+  color = vec4(v_tone * a, a * (u_kind > 1 ? u_fog.z : 1.0)); // light adds up at night and covers by day
+}`;
 
 /* ---------- WebGL ---------- */
 
@@ -120,15 +140,16 @@ async function painter(canvas) {
       gl.compileShader(s);
       gl.attachShader(p, s);
     }
+    ['a_end', 'a_at', 'a_way', 'a_ink'].forEach((name, i) => gl.bindAttribLocation(p, i, name)); // both programs read the same rows
     gl.linkProgram(p);
     const at = {};
     return { p, u: (name) => (name in at ? at[name] : (at[name] = gl.getUniformLocation(p, name))) };
   };
-  const tick = link(TICK_V, TICK_F);
+  const tick = link(TICK_V, TICK_F), field = link(FIELD_V, FIELD_F);
   // Asking for a result makes the page wait for the compiler, so let the driver finish in its own thread first.
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
-  if (parallel) for (let i = 0; i < 200 && !gl.getProgramParameter(tick.p, parallel.COMPLETION_STATUS_KHR); i++) await new Promise((done) => setTimeout(done, 25));
-  if (!gl.getProgramParameter(tick.p, gl.LINK_STATUS)) throw new Error('scene shader: ' + gl.getProgramInfoLog(tick.p));
+  if (parallel) for (let i = 0; i < 200 && ![tick, field].every(({ p }) => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)); i++) await new Promise((done) => setTimeout(done, 25));
+  for (const { p } of [tick, field]) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('scene shader: ' + gl.getProgramInfoLog(p));
   const corner = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, corner);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 0, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
@@ -136,7 +157,7 @@ async function painter(canvas) {
 
   return {
     gl,
-    tones(rgb) { gl.useProgram(tick.p); gl.uniform3fv(tick.u('u_tone'), rgb); },
+    tones(rgb) { for (const g of [tick, field]) { gl.useProgram(g.p); gl.uniform3fv(g.u('u_tone'), rgb); } },
     begin(w, h) {
       if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(canvas.width, w); canvas.height = Math.max(canvas.height, h); }
       size[0] = w; size[1] = h;
@@ -166,6 +187,14 @@ async function painter(canvas) {
           gl.uniformMatrix4fv(tick.u('u_view'), false, m);
           gl.uniform2f(tick.u('u_size'), size[0], size[1]);
           gl.uniform1f(tick.u('u_px'), px);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+        },
+        light(m, px, kind, wave, fog) {
+          if (!count) return;
+          gl.useProgram(field.p); gl.bindVertexArray(vao);
+          gl.uniformMatrix4fv(field.u('u_view'), false, m);
+          gl.uniform2f(field.u('u_size'), size[0], size[1]);
+          gl.uniform1f(field.u('u_px'), px); gl.uniform1i(field.u('u_kind'), kind); gl.uniform4fv(field.u('u_wave'), wave); gl.uniform3fv(field.u('u_fog'), fog);
           gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
         },
         free() { gl.deleteBuffer(rows); gl.deleteVertexArray(vao); },
@@ -202,12 +231,9 @@ const KINDS = {
   map: (data, view) => {
     const s = view.state, cam = { x: 0, z: 0, far: 1 };
     const stems = Object.fromEntries(Object.keys(PLACES).map((name) => [name, { at: flat(PLACES[name]), now: 0, goal: 0, tone: T.low, dim: 0 }]));
-    const list = tickList();
-    let batch, live, out;
-    // Around the country the grid goes on, much quieter, so the map has no edge.
-    for (let z = -13; z < 13; z += 0.62) for (let x = -19; x < 19; x += 0.62) if (!inside(COAST, x, z)) list.add([x, 0, z], [0, 0, -0.16], T.tick, clamp(0.62 - Math.hypot(x, z) * 0.03, 0.1, 0.5), 0.9);
-    addEgypt(list);
-    const set = (cities) => { for (const [name, k] of Object.entries(stems)) { const c = cities[name]; k.goal = c ? 0.26 + 0.11 * Math.sqrt(c.n) : 0; if (c) { k.tone = TIER[c.tier]; k.dim = c.dim; } } };
+    let list, height, fresh, batch, live, out;
+    const set = (cities) => { for (const [name, k] of Object.entries(stems)) { const c = cities[name]; k.goal = c ? 0.14 + 0.035 * Math.sqrt(c.n) : 0; if (c) { k.tone = TIER[c.tier]; k.dim = c.dim; } }
+      list = tickList(); fresh = true; height = addGround(list, Object.entries(cities).map(([name, c]) => [...flat(PLACES[name]), c.dim ? 0 : 0.05 * Math.sqrt(c.n)])); };
     const aim = () => { const p = s.focus && PLACES[s.focus]; return p ? [...flat(p), 0.22] : s.delta ? [...flat([30.95, 30.62]), 0.3] : [0, 0, 1]; };
     view.api.cities = (c) => { set(c); view.wake(); };
     view.api.focus = (name, delta) => { s.focus = name; s.delta = delta; view.wake(); };
@@ -217,10 +243,10 @@ const KINDS = {
       // data.pad leaves room for panels that lie over the map, in CSS pixels: [top, end, bottom, start].
       const [t, r, b, l] = (data.pad?.() || [0, 0, 0, 0]).map((x) => x * dpr), W = w - l - r, H = h - t - b;
       const whole = Math.max((11.4 * LENS * h) / (2 * W), (9.9 * LENS * h) / (2 * H));
-      return camera([cam.x, 0, cam.z], whole * cam.far + 0.4, 0, towards(1.02, 1.16, 1 - Math.min(cam.far, 1)), w / h, [(l + W / 2) / w * 2 - 1, 1 - ((t + H / 2) / h) * 2]);
+      return camera([cam.x, 0, cam.z], whole * cam.far + 0.4, 0, towards(1.02, 1.14, 1 - Math.min(cam.far, 1)), w / h, [(l + W / 2) / w * 2 - 1, 1 - ((t + H / 2) / h) * 2]);
     };
-    const standing = () => { const l = tickList(); for (const k of Object.values(stems)) if (k.now > 0.01) { l.add([k.at[0], 0, k.at[1]], [0, k.now * Math.max(cam.far, 0.2), 0], k.tone, k.dim ? 0.3 : 1, 2.4); } return l; };
-    const report = (m, w, h, dpr) => data.onPlace?.(Object.entries(stems).filter(([, k]) => k.goal).map(([name, k]) => { const [x, y] = onCanvas(m, [k.at[0], k.now * Math.max(cam.far, 0.2), k.at[1]], w, h); return { name, x: x / dpr, y: y / dpr }; }));
+    const standing = () => { const l = tickList(); for (const k of Object.values(stems)) if (k.now > 0.01) { l.add([k.at[0], height(...k.at), k.at[1]], [0, k.now * Math.max(cam.far, 0.2), 0], k.tone, k.dim ? 0.3 : 1, 2.4); } return l; };
+    const report = (m, w, h, dpr) => data.onPlace?.(Object.entries(stems).filter(([, k]) => k.goal).map(([name, k]) => { const [x, y] = onCanvas(m, [k.at[0], height(...k.at) + k.now * Math.max(cam.far, 0.2), k.at[1]], w, h); return { name, x: x / dpr, y: y / dpr }; }));
     return {
       free: () => { batch?.free(); live?.free(); },
       step(_, dt) {
@@ -234,9 +260,13 @@ const KINDS = {
       },
       still() { [cam.x, cam.z, cam.far] = aim(); for (const c of Object.values(stems)) c.now = c.goal; },
       draw(p, _, dpr, w, h) {
-        if (!batch) { batch = p.batch(); live = p.batch(); batch.fill(list); }
+        if (!batch) { batch = p.batch(); live = p.batch(); }
+        if (fresh) { batch.fill(list); fresh = false; }
         out = matrix(w, h, dpr);
-        batch.draw(out.m, dpr * 0.85); live.fill(standing()); live.draw(out.m, dpr);
+        live.fill(standing());
+        const all = [0, 0, 99, 0], fog = [900, 999, view.light ? 1 : 0.15];
+        batch.light(out.m, dpr * 1.15, 0, all, fog);
+        live.light(out.m, dpr * 7, 2, all, fog); live.light(out.m, dpr, 1, all, fog); live.light(out.m, dpr * 3.4, 3, all, fog);
         report(out.m, w, h, dpr);
       },
       sketch(c, _, ink, w, h, dpr) {
@@ -246,6 +276,77 @@ const KINDS = {
       },
     };
   },
+};
+
+// The first screen looks north along the Nile. Ground is as high as the events there are many and strong, and every event is a beam
+// as tall as its score. data.events: [{city, score, tier, dim}], strongest first. data.names(context, places, dpr) writes over the finished picture, at the end of each city's tallest beam.
+KINDS.field = (data, view) => {
+  const s = view.state, cam = { x: 0, z: 0, far: 1, yaw: 0, lift: 0 }, look = [0, 0];
+  let ground, beams, glow, sparks, tips, hub, fresh = true, batches, wave = 0, running = true, seen = false;
+  const END = 9;
+  function build(events) {
+    const many = {}, cities = {};
+    const at = events.filter((e) => PLACES[e.city]).map((e) => {
+      const i = (many[e.city] = (many[e.city] ?? -1) + 1), [x, z] = flat(PLACES[e.city]), r = 0.078 * Math.sqrt(i), a = i * 2.39996;
+      (cities[e.city] ||= { x, z, mass: 0 }).mass += (e.score / 10) ** 2;
+      return { ...e, x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, first: !i };
+    });
+    const hills = Object.values(cities).map((c) => [c.x, c.z, 0.16 * Math.sqrt(c.mass)]);
+    ground = tickList(); beams = tickList(); glow = tickList(); sparks = tickList(); tips = {};
+    const height = addGround(ground, hills);
+    for (const e of [...at].reverse()) {
+      const y = height(e.x, e.z), tall = 0.08 + (e.score / 10) ** 2.6 * 1.25, tone = TIER[e.tier], strong = e.tier === 'flag' ? 1 : e.tier === 'high' ? 0.85 : 0.5, k = e.dim ? 0.18 : 1, foot = [e.x, y, e.z], way = [0, tall, 0];
+      beams.add(foot, way, tone, (0.45 + strong * 0.55) * k, 0.8 + strong * 1.1);
+      if (strong > 0.5) glow.add(foot, way, tone, k, e.tier === 'flag' ? 17 : 12);
+      sparks.add(foot, way, tone, strong * k, strong > 0.5 ? 6 + strong * 7 : 4.5);
+      if (e.first) tips[e.city] = [e.x, y + tall, e.z];
+    }
+    fresh = true;
+  }
+  const aim = () => { const p = s.focus && PLACES[s.focus]; return p ? [...flat(p), 0.5] : [0.1, -2.5, 1]; };
+  const start = () => { hub = flat(PLACES[PLACES[s.focus] ? s.focus : 'Cairo']); };
+  view.api.show = (events, focus) => { const moved = s.focus !== focus; build(events); s.focus = focus; if (moved) { start(); if (seen) { wave = Math.max(wave, END); pulse = 0; } running = true; } view.wake(); };
+  view.api.look = (x, y) => { look[0] = x; look[1] = y; running = true; view.wake(); };
+  view.api.pulse = () => { if (pulse >= END && wave >= END) { pulse = 0; running = true; view.wake(); } };
+  let pulse = END; // a second wave, after the first has drawn the beams
+  s.focus = data.focus; start(); build(data.events);
+  [cam.x, cam.z, cam.far] = aim();
+  const matrix = (w, h, dpr) => {
+    const [t, r, b, l] = (data.pad?.() || [0, 0, 0, 0]).map((x) => x * dpr), W = Math.max(w - l - r, 1), H = Math.max(h - t - b, 1);
+    const far = Math.max((6.4 * LENS * h) / (2 * W), (4.7 * LENS * h) / (2 * H)) * cam.far;
+    return { far, ...camera([cam.x, 0.92 * cam.far, cam.z], far * (1 - drop * 0.24), -0.3 + cam.yaw - drop * 0.22, 0.5 + cam.lift - drop * 0.27, w / h, [(l + W / 2) / w * 2 - 1, 1 - ((t + H / 2) / h) * 2]) };
+  };
+  let spots = [], drop = 0, dropTo = 0;
+  const report = (m, w, h, dpr) => { spots = Object.entries(tips).map(([name, at]) => { const [x, y] = onCanvas(m, at, w, h); return { name, x: x / dpr, y: y / dpr }; }); };
+  view.api.sink = (x) => { dropTo = clamp(x, 0, 1); running = true; view.wake(); };
+  return {
+    free: () => batches?.forEach((x) => x.free()),
+    step(_, dt) {
+      seen = true;
+      const [x, z, far] = aim(), k = Math.min(dt * 3.2, 1), yaw = look[0] * 0.17, lift = look[1] * 0.07;
+      const left = Math.abs(x - cam.x) + Math.abs(z - cam.z) + Math.abs(far - cam.far) * 4 + (Math.abs(yaw - cam.yaw) + Math.abs(lift - cam.lift)) * 6 + Math.abs(dropTo - drop) * 4;
+      cam.x = towards(cam.x, x, k); cam.z = towards(cam.z, z, k); cam.far = towards(cam.far, far, k); cam.yaw = towards(cam.yaw, yaw, k); cam.lift = towards(cam.lift, lift, k); drop = towards(drop, dropTo, Math.min(dt * 9, 1));
+      if (wave < END) wave += dt * 2.9; else if (pulse < END) pulse += dt * 3.4;
+      running = left > 0.01 || wave < END || pulse < END;
+      return running;
+    },
+    still() { [cam.x, cam.z, cam.far] = aim(); cam.yaw = cam.lift = drop = dropTo = 0; wave = pulse = END; },
+    over(c, dpr) { data.names?.(c, spots, dpr); },
+    draw(p, _, dpr, w, h) {
+      batches ||= [p.batch(), p.batch(), p.batch(), p.batch()];
+      if (fresh) { [ground, beams, glow, sparks].forEach((list, i) => batches[i].fill(list)); fresh = false; }
+      const { m, far } = matrix(w, h, dpr), fog = [far * 0.95, far * 1.5, view.light ? 1 : 0.15], strength = (x) => clamp((END - x) / 3, 0, 1);
+      const grown = wave < END ? [...hub, wave, strength(wave)] : [...hub, 99, 0], ripple = wave < END ? grown : [...hub, pulse, strength(pulse)];
+      batches[0].light(m, dpr * 0.85, 0, ripple, fog);
+      batches[2].light(m, dpr, 2, grown, fog); batches[1].light(m, dpr * 0.85, 1, grown, fog); batches[3].light(m, dpr, 3, grown, fog);
+      report(m, w, h, dpr);
+    },
+    sketch(c, _, ink, w, h, dpr) {
+      const { m } = matrix(w, h, dpr);
+      strokeTicks(c, ground, m, ink, w, h, dpr * 0.5); strokeTicks(c, beams, m, ink, w, h, dpr * 0.7);
+      report(m, w, h, dpr);
+    },
+  };
 };
 
 /**
@@ -270,6 +371,7 @@ export async function mountStage({ flatOnly, calm, onFlat }) {
       if (hex.length === 3) hex = [...hex].map((c) => c + c).join('');
       return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
     });
+    for (const v of views) v.light = style.colorScheme === 'light';
     gl?.tones(rgb);
   }
 
@@ -296,6 +398,7 @@ export async function mountStage({ flatOnly, calm, onFlat }) {
       v.ctx.clearRect(0, 0, w, h);
       v.scene.sketch(v.ctx, v.state, (name) => css[name], w, h, v.dpr);
     }
+    v.scene.over?.(v.ctx, v.dpr);
   }
 
   // Still pictures are for calm mode, and for devices that only get the flat drawing.
@@ -352,7 +455,7 @@ export async function mountStage({ flatOnly, calm, onFlat }) {
     goFlat,
     setCalm(on) { calm = on; for (const v of views) v.wake(); },
     add(canvas, kind, data = {}) {
-      const v = { canvas, kind, ctx: canvas.getContext('2d'), state: {}, api: {}, seen: false, asleep: false, at: performance.now(), dpr: 1 };
+      const v = { canvas, kind, ctx: canvas.getContext('2d'), state: {}, api: {}, seen: false, asleep: false, at: performance.now(), dpr: 1, light: getComputedStyle(document.documentElement).colorScheme === 'light' };
       v.wake = () => { v.asleep = false; if (still()) settle(v); else wake(); };
       v.scene = KINDS[kind](data, v);
       canvas.view = v;

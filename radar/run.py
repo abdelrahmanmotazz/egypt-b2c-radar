@@ -216,7 +216,7 @@ def write(data, site):
         sheet.append(line)
     sheet.freeze_panes = "A2"
     book.save(site / "events.xlsx")
-    (site / "events.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    (site / "events.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 TRACKING = re.compile(r"utm_\w+|fbclid|gclid|igsh|igshid|mibextid|ref|aff|si")
