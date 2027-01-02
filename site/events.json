@@ -1,9 +1,15 @@
 {
- "generated_at": "2027-01-02T00:09:13+02:00",
+ "generated_at": "2027-01-02T02:06:38+02:00",
  "run": {
   "id": null,
-  "new": 0,
-  "new_ids": [],
+  "new": 5,
+  "new_ids": [
+   "13bd8ecba2b6",
+   "35902e850c65",
+   "e7ba66dd0421",
+   "1295340ea666",
+   "77e64d47bf0d"
+  ],
   "changed_ids": [],
   "removed": 0
  },
@@ -12,17 +18,17 @@
    "name": "Eventbrite",
    "status": "OK",
    "count": 24,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 21.4,
-    "kb": 1100,
-    "reused": 21
+    "seconds": 24.4,
+    "kb": 1129,
+    "reused": 20
    },
    "before": 24,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
-    "total": 20,
+    "total": 21,
     "problems": []
    }
   },
@@ -30,15 +36,15 @@
    "name": "Meetup",
    "status": "OK",
    "count": 11,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 10.7,
+    "seconds": 12.4,
     "kb": 191,
     "reused": 7
    },
    "before": 11,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 11,
     "problems": []
@@ -48,15 +54,15 @@
    "name": "TicketsMarche",
    "status": "OK",
    "count": 31,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 12.9,
+    "seconds": 12.1,
     "kb": 296,
     "reused": 35
    },
    "before": 31,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 11,
     "problems": []
@@ -66,17 +72,17 @@
    "name": "TEDx",
    "status": "OK",
    "count": 25,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 4.4,
-    "kb": 31,
-    "reused": 66
+    "seconds": 3.1,
+    "kb": 0,
+    "reused": 67
    },
    "before": 25,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
-    "total": 1,
+    "total": 0,
     "problems": []
    }
   },
@@ -84,15 +90,15 @@
    "name": "GDG",
    "status": "OK",
    "count": 2,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 17.6,
-    "kb": 3,
+    "seconds": 16.2,
+    "kb": 0,
     "reused": 3
    },
    "before": 2,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 8,
     "problems": []
@@ -102,17 +108,35 @@
    "name": "Luma",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 3.4,
+    "seconds": 3.2,
     "kb": 138,
     "reused": 1
    },
    "before": 1,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 3,
+    "problems": []
+   }
+  },
+  {
+   "name": "StayHappening",
+   "status": "OK",
+   "count": 8,
+   "checked_at": "2027-01-02T02:06+02:00",
+   "note": null,
+   "cost": {
+    "seconds": 4.3,
+    "kb": 201,
+    "reused": 8
+   },
+   "before": null,
+   "last_ok": "2027-01-02T02:06+02:00",
+   "attempts": {
+    "total": 5,
     "problems": []
    }
   },
@@ -120,7 +144,7 @@
    "name": "Instagram",
    "status": "Blocked",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": "Not connected: needs the team's API token",
    "cost": {
     "seconds": 0.0,
@@ -138,7 +162,7 @@
    "name": "Added by team",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
     "seconds": 0.0,
@@ -146,7 +170,7 @@
     "reused": 0
    },
    "before": 0,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 0,
     "problems": []
@@ -156,15 +180,15 @@
    "name": "Official: Techne Summit",
    "status": "OK",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": "2 on Horizon",
    "cost": {
-    "seconds": 2.8,
+    "seconds": 2.3,
     "kb": 25,
     "reused": 0
    },
    "before": 0,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 2,
     "problems": []
@@ -174,32 +198,32 @@
    "name": "Official: RiseUp Summit",
    "status": "Announcement",
    "count": 1,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": "riseupsummit.com: did not answer; www.riseupsummit.com: did not answer",
    "cost": {
-    "seconds": 20.1,
+    "seconds": 20.2,
     "kb": 0,
     "reused": 0
    },
    "before": 1,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 3,
     "problems": [
      {
-      "time": "2027-01-02T00:09:02+02:00",
+      "time": "2027-01-02T02:06:24+02:00",
       "url": "https://riseupsummit.com/robots.txt",
       "how": "as event-reader/1.0",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-02T00:09:12+02:00",
+      "time": "2027-01-02T02:06:34+02:00",
       "url": "https://www.riseupsummit.com/robots.txt",
       "how": "as event-reader/1.0",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-02T00:09:12+02:00",
+      "time": "2027-01-02T02:06:34+02:00",
       "url": "https://tickets.riseupsummit.com/",
       "how": "announcement",
       "outcome": "used; opened by a person on 2027-01-01"
@@ -211,15 +235,15 @@
    "name": "Official: Egypt Career Summit",
    "status": "OK",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": "1 on Horizon",
    "cost": {
-    "seconds": 0.8,
+    "seconds": 0.6,
     "kb": 1,
     "reused": 0
    },
    "before": 0,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 1,
     "problems": []
@@ -229,15 +253,15 @@
    "name": "Official: EDU GATE",
    "status": "OK",
    "count": 3,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 4.2,
+    "seconds": 3.6,
     "kb": 53,
     "reused": 0
    },
    "before": 3,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 4,
     "problems": []
@@ -247,15 +271,15 @@
    "name": "Official: AUC Employment Fair",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 1.7,
+    "seconds": 1.5,
     "kb": 29,
     "reused": 0
    },
    "before": 0,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 1,
     "problems": []
@@ -265,10 +289,10 @@
    "name": "Official: Ain Shams Career Expo",
    "status": "Failed",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": "careerexpo.asu.edu.eg: did not answer; www.asu.edu.eg: did not answer",
    "cost": {
-    "seconds": 10.1,
+    "seconds": 10.0,
     "kb": 0,
     "reused": 0
    },
@@ -278,13 +302,13 @@
     "total": 2,
     "problems": [
      {
-      "time": "2027-01-02T00:08:57+02:00",
+      "time": "2027-01-02T02:06:19+02:00",
       "url": "https://careerexpo.asu.edu.eg/robots.txt",
       "how": "as event-reader/1.0",
       "outcome": "ConnectTimeout: timed out"
      },
      {
-      "time": "2027-01-02T00:09:02+02:00",
+      "time": "2027-01-02T02:06:24+02:00",
       "url": "https://www.asu.edu.eg/robots.txt",
       "how": "as event-reader/1.0",
       "outcome": "ConnectTimeout: timed out"
@@ -296,15 +320,15 @@
    "name": "Official: Egypt Energy Show Young Professionals",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 1.2,
+    "seconds": 0.9,
     "kb": 19,
     "reused": 0
    },
    "before": 1,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 1,
     "problems": []
@@ -314,15 +338,15 @@
    "name": "Official: PgDay Egypt",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 1.4,
+    "seconds": 0.7,
     "kb": 19,
     "reused": 0
    },
    "before": 1,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 1,
     "problems": []
@@ -332,15 +356,15 @@
    "name": "Official: Cairo Dreamin",
    "status": "OK",
    "count": 1,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 1.5,
+    "seconds": 1.2,
     "kb": 30,
     "reused": 0
    },
    "before": 1,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 1,
     "problems": []
@@ -350,15 +374,15 @@
    "name": "Official: IEEE Egypt",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 1.9,
+    "seconds": 3.7,
     "kb": 16,
     "reused": 0
    },
    "before": 0,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 1,
     "problems": []
@@ -368,15 +392,15 @@
    "name": "Official: Enactus Egypt",
    "status": "Empty",
    "count": 0,
-   "checked_at": "2027-01-02T00:08+02:00",
+   "checked_at": "2027-01-02T02:06+02:00",
    "note": null,
    "cost": {
-    "seconds": 1.2,
+    "seconds": 1.1,
     "kb": 0,
     "reused": 0
    },
    "before": 0,
-   "last_ok": "2027-01-02T00:08+02:00",
+   "last_ok": "2027-01-02T02:06+02:00",
    "attempts": {
     "total": 1,
     "problems": []
@@ -394,7 +418,7 @@
   {
    "id": "2180abfaeb8a",
    "title": "EDU GATE Cairo 20th Edition",
-   "description": "EDU GATE Cairo 20th Edition, 1–3 February 2027, Al Manara Conference Center. Meet universities from Egypt and abroad, get guidance and find scholarships. Free entry, register online.",
+   "description": "EDUGATE Cairo 20th Edition is an international universities fair bringing together students, parents, universities, and higher education opportunities under one roof.\nThe event provides students with the opportunity to explore university options, discover different study destinations and programs, a",
    "category": "Flagship",
    "is_flagship": true,
    "start": "2027-02-01T10:00+02:00",
@@ -415,12 +439,16 @@
     {
      "name": "Eventbrite",
      "url": "https://www.eventbrite.com/e/edugate-cairo-20th-edition-international-universities-fair-tickets-2002891200497"
+    },
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/edugate-cairo-20th-edition-–-international-universities-fair-E2IT07WGVAE"
     }
    ],
    "proof": {
     "url": "https://edugate-eg.com/events/94",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "EDU GATE",
@@ -460,11 +488,12 @@
    },
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
-   "score": 9.6,
+   "score": 9.8,
    "score_reasons": [
     "Flagship: starts at 9.2",
+    "+0.2 students named as audience",
     "+0.1 free entry",
     "+0.3 1,000+ attendance stated"
    ],
@@ -501,7 +530,7 @@
    "proof": {
     "url": "https://edugate-eg.com/events/120",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "EDU GATE",
@@ -541,7 +570,7 @@
    },
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 9.6,
    "score_reasons": [
@@ -578,7 +607,7 @@
    "proof": {
     "url": "https://edugate-eg.com/events/122",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "EDU GATE",
@@ -613,7 +642,7 @@
    },
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 9.6,
    "score_reasons": [
@@ -686,6 +715,89 @@
    "changed": null
   },
   {
+   "id": "a1053d1a927d",
+   "title": "Worldview Education Fair 2027 [Cairo - Egypt]",
+   "description": "The Worldview Education Fairs offer prospective students the unique opportunity to meet face-to-face with universities and colleges from various countries around the globe, all under one roof. Students can explore diverse study destinations, learn about academic programs, and speak directly with rep",
+   "category": "Career fair",
+   "is_flagship": false,
+   "start": "2027-04-17T12:00+02:00",
+   "end": "2027-04-17T17:00+02:00",
+   "has_time": true,
+   "when_text": null,
+   "more_dates": [],
+   "city": "Cairo",
+   "venue": "Kempinski Nile Hotel Garden City Cairo",
+   "is_online": false,
+   "event_url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570",
+   "registration_url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570",
+   "sources": [
+    {
+     "name": "Eventbrite",
+     "url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570"
+    },
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/worldview-education-fair-cairo-egypt-E2IT04DU04E"
+    }
+   ],
+   "proof": {
+    "url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570",
+    "kind": "Page checked",
+    "checked_at": "2027-01-01T23:31+02:00"
+   },
+   "organizer": {
+    "name": "Worldview International",
+    "contacts": [
+     {
+      "type": "organizer page",
+      "value": "https://www.eventbrite.co.uk/o/worldview-international-45635627793",
+      "found_at": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570"
+     },
+     {
+      "type": "organizer page",
+      "value": "https://www.worldviewevents.com",
+      "found_at": "https://www.eventbrite.co.uk/o/worldview-international-45635627793"
+     },
+     {
+      "type": "facebook",
+      "value": "https://www.facebook.com/worldviewedufairs/",
+      "found_at": "https://www.worldviewevents.com"
+     },
+     {
+      "type": "instagram",
+      "value": "https://www.instagram.com/findadmission/",
+      "found_at": "https://www.worldviewevents.com"
+     },
+     {
+      "type": "whatsapp",
+      "value": "https://wa.me/447496299886",
+      "found_at": "https://www.worldviewevents.com/contact"
+     },
+     {
+      "type": "email",
+      "value": "info@worldviewevents.com",
+      "found_at": "https://www.worldviewevents.com/contact"
+     }
+    ]
+   },
+   "price_text": "Free",
+   "is_free": true,
+   "footfall": null,
+   "kind": null,
+   "first_seen": "2027-01-01T18:45+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
+   "is_last_seen": false,
+   "score": 8.9,
+   "score_reasons": [
+    "Career fair: starts at 8.6",
+    "+0.2 students named as audience",
+    "+0.1 free entry"
+   ],
+   "action": "Ask for an exhibitor or community-partner booth.",
+   "priority": "High",
+   "changed": null
+  },
+  {
    "id": "14aff6c85b6c",
    "title": "TEDxFrenchUniversityinEgypt",
    "description": null,
@@ -732,7 +844,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -785,7 +897,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -838,7 +950,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -891,7 +1003,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -944,7 +1056,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -952,84 +1064,6 @@
     "+0.2 university organizer"
    ],
    "action": "Offer a speaker, a booth or a media partnership.",
-   "priority": "High",
-   "changed": null
-  },
-  {
-   "id": "a1053d1a927d",
-   "title": "Worldview Education Fair 2027 [Cairo - Egypt]",
-   "description": "The Worldview Education Fair North Africa is a great opportunity to meet with institutions looking to recruit from Africa.",
-   "category": "Career fair",
-   "is_flagship": false,
-   "start": "2027-04-17T12:00+02:00",
-   "end": "2027-04-17T17:00+02:00",
-   "has_time": true,
-   "when_text": null,
-   "more_dates": [],
-   "city": "Cairo",
-   "venue": "Kempinski Nile Hotel Garden City Cairo",
-   "is_online": false,
-   "event_url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570",
-   "registration_url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570",
-   "sources": [
-    {
-     "name": "Eventbrite",
-     "url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570"
-    }
-   ],
-   "proof": {
-    "url": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570",
-    "kind": "Page checked",
-    "checked_at": "2027-01-01T23:31+02:00"
-   },
-   "organizer": {
-    "name": "Worldview International",
-    "contacts": [
-     {
-      "type": "organizer page",
-      "value": "https://www.eventbrite.co.uk/o/worldview-international-45635627793",
-      "found_at": "https://www.eventbrite.co.uk/e/worldview-education-fair-2027-cairo-egypt-tickets-2004026286570"
-     },
-     {
-      "type": "organizer page",
-      "value": "https://www.worldviewevents.com",
-      "found_at": "https://www.eventbrite.co.uk/o/worldview-international-45635627793"
-     },
-     {
-      "type": "facebook",
-      "value": "https://www.facebook.com/worldviewedufairs/",
-      "found_at": "https://www.worldviewevents.com"
-     },
-     {
-      "type": "instagram",
-      "value": "https://www.instagram.com/findadmission/",
-      "found_at": "https://www.worldviewevents.com"
-     },
-     {
-      "type": "whatsapp",
-      "value": "https://wa.me/447496299886",
-      "found_at": "https://www.worldviewevents.com/contact"
-     },
-     {
-      "type": "email",
-      "value": "info@worldviewevents.com",
-      "found_at": "https://www.worldviewevents.com/contact"
-     }
-    ]
-   },
-   "price_text": "Free",
-   "is_free": true,
-   "footfall": null,
-   "kind": null,
-   "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
-   "is_last_seen": false,
-   "score": 8.7,
-   "score_reasons": [
-    "Career fair: starts at 8.6",
-    "+0.1 free entry"
-   ],
-   "action": "Ask for an exhibitor or community-partner booth.",
    "priority": "High",
    "changed": null
   },
@@ -1080,7 +1114,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -1133,7 +1167,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -1191,7 +1225,7 @@
    "footfall": null,
    "kind": "TEDx University",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 8.7,
    "score_reasons": [
@@ -1200,6 +1234,190 @@
    ],
    "action": "Offer a speaker, a booth or a media partnership.",
    "priority": "High",
+   "changed": null
+  },
+  {
+   "id": "35902e850c65",
+   "title": "الاولمبياد المصري للذكاء الاصطناعي 2027",
+   "description": "📢 دعوة للمدارس والجامعات والمراكز العلمية\nيسعدنا الإعلان عن بدء التسجيل في الأولمبياد المصري للذكاء الاصطناعي –\nالنسخة الرابعة ٢٠٢٦ – ٢٠٢٧، المؤهِّل للأولمبياد العربي للذكاء الاصطناعي\n🥇 تُقام المسابقة المصرية في مكتبة الإسكندرية يوم ٢٤ فبراير، ويُتوّج الفائزون أبطالًا لمصر\n✈️ يمثل أبطال مصر بلد",
+   "category": "Hackathon or youth summit",
+   "is_flagship": false,
+   "start": "2027-02-24T10:00+02:00",
+   "end": null,
+   "has_time": true,
+   "when_text": null,
+   "more_dates": [],
+   "city": "Alexandria",
+   "venue": "Bibliotheca Alexandrina - مكتبة الاسكندرية",
+   "is_online": false,
+   "event_url": "https://stayhappening.com/e/الاولمبياد-المصري-للذكاء-الاصطناعي-2027-E2IT02UP529",
+   "registration_url": null,
+   "sources": [
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/الاولمبياد-المصري-للذكاء-الاصطناعي-2027-E2IT02UP529"
+    }
+   ],
+   "proof": {
+    "url": "https://stayhappening.com/e/الاولمبياد-المصري-للذكاء-الاصطناعي-2027-E2IT02UP529",
+    "kind": "Page checked",
+    "checked_at": "2027-01-02T02:06+02:00"
+   },
+   "organizer": {
+    "name": "-",
+    "contacts": []
+   },
+   "price_text": null,
+   "is_free": null,
+   "footfall": null,
+   "kind": null,
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
+   "is_last_seen": false,
+   "score": 8.0,
+   "score_reasons": [
+    "Hackathon or youth summit: starts at 8.0"
+   ],
+   "action": "Offer a partnership and collect leads on the day.",
+   "priority": "Medium",
+   "changed": null
+  },
+  {
+   "id": "e7ba66dd0421",
+   "title": "Youth Activities Hub",
+   "description": "Meet more than 50+ live workshops, corporates and desission makers all at one place.",
+   "category": "Hackathon or youth summit",
+   "is_flagship": false,
+   "start": "2027-03-19T10:00+02:00",
+   "end": null,
+   "has_time": true,
+   "when_text": null,
+   "more_dates": [],
+   "city": "Cairo",
+   "venue": "The Greek Campus",
+   "is_online": false,
+   "event_url": "https://stayhappening.com/e/youth-activities-hub-E2IT0AAOUPQ",
+   "registration_url": null,
+   "sources": [
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/youth-activities-hub-E2IT0AAOUPQ"
+    }
+   ],
+   "proof": {
+    "url": "https://stayhappening.com/e/youth-activities-hub-E2IT0AAOUPQ",
+    "kind": "Page checked",
+    "checked_at": "2027-01-02T01:53+02:00"
+   },
+   "organizer": {
+    "name": "Apex for marketing and digital services",
+    "contacts": []
+   },
+   "price_text": null,
+   "is_free": null,
+   "footfall": null,
+   "kind": null,
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
+   "is_last_seen": false,
+   "score": 8.0,
+   "score_reasons": [
+    "Hackathon or youth summit: starts at 8.0"
+   ],
+   "action": "Offer a partnership and collect leads on the day.",
+   "priority": "Medium",
+   "changed": null
+  },
+  {
+   "id": "1295340ea666",
+   "title": "International Smart Leadership Summit 2027",
+   "description": "القمة الدولية للقيادة الذكية 2027\nالقيادة في عصر الذكاء الاصطناعي والتحول الرقمي\n«نقود المستقبل بعقول رقمية»\nلماذا تحضر\nليه لازم تكون موجود؟\nالعالم دخل عصر جديد.\nمنصبك مش هيحميك، وخبرتك لوحدها مش كفاية.\nالقائد الجديد لازم يجمع بين 3 حاجات:\nرؤية إنسان + قوة بيانات + سرعة AI\n#أكاديمية بسام للتدريب",
+   "category": "Hackathon or youth summit",
+   "is_flagship": false,
+   "start": "2027-04-01T21:00+02:00",
+   "end": "2027-04-01T22:00+02:00",
+   "has_time": true,
+   "when_text": null,
+   "more_dates": [],
+   "city": "Cairo",
+   "venue": "Helnan Landmark New Cairo",
+   "is_online": false,
+   "event_url": "https://stayhappening.com/e/international-smart-leadership-summit-2027-E2IT00F0ANI",
+   "registration_url": null,
+   "sources": [
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/international-smart-leadership-summit-2027-E2IT00F0ANI"
+    }
+   ],
+   "proof": {
+    "url": "https://stayhappening.com/e/international-smart-leadership-summit-2027-E2IT00F0ANI",
+    "kind": "Page checked",
+    "checked_at": "2027-01-02T01:53+02:00"
+   },
+   "organizer": {
+    "name": "Bassam Academy for Training Consultation and Scientific Research",
+    "contacts": []
+   },
+   "price_text": null,
+   "is_free": null,
+   "footfall": null,
+   "kind": null,
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
+   "is_last_seen": false,
+   "score": 8.0,
+   "score_reasons": [
+    "Hackathon or youth summit: starts at 8.0"
+   ],
+   "action": "Offer a partnership and collect leads on the day.",
+   "priority": "Medium",
+   "changed": null
+  },
+  {
+   "id": "77e64d47bf0d",
+   "title": "ONE CLIMATE FUTURE YOUTH CONFERENCE",
+   "description": "� PLANETNEXA — ONE CLIMATE FUTURE �\n����� CLIMATE CHANGE KNOWS NO BORDERS!\nClimate change is affecting communities across Africa and Asia. From drought and water scarcity in Kenya and Somalia to flooding in Bangladesh and extreme heat in India, communities are facing challenges that require awarenes",
+   "category": "Hackathon or youth summit",
+   "is_flagship": false,
+   "start": "2027-04-15T17:00+02:00",
+   "end": "2027-04-18T20:00+02:00",
+   "has_time": true,
+   "when_text": null,
+   "more_dates": [],
+   "city": "Cairo",
+   "venue": "Cairo, Egypt",
+   "is_online": false,
+   "event_url": "https://stayhappening.com/e/one-climate-future-youth-conference-E2IT004QG2R",
+   "registration_url": null,
+   "sources": [
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/one-climate-future-youth-conference-E2IT004QG2R"
+    }
+   ],
+   "proof": {
+    "url": "https://stayhappening.com/e/one-climate-future-youth-conference-E2IT004QG2R",
+    "kind": "Page checked",
+    "checked_at": "2027-01-02T01:53+02:00"
+   },
+   "organizer": {
+    "name": "One Climate Future",
+    "contacts": []
+   },
+   "price_text": null,
+   "is_free": null,
+   "footfall": null,
+   "kind": null,
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
+   "is_last_seen": false,
+   "score": 8.0,
+   "score_reasons": [
+    "Hackathon or youth summit: starts at 8.0"
+   ],
+   "action": "Offer a partnership and collect leads on the day.",
+   "priority": "Medium",
    "changed": null
   },
   {
@@ -1227,7 +1445,7 @@
    "proof": {
     "url": "https://www.meetup.com/aws-sbg-at-the-egyptian-chinese-univ-nasr-city-campus/events/318032703",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:08+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "AWS SBG at The Egyptian Chinese Univ - Nasr City Campus",
@@ -1244,7 +1462,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.8,
    "score_reasons": [
@@ -1297,7 +1515,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:10+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.7,
    "score_reasons": [
@@ -1328,6 +1546,10 @@
     {
      "name": "GDG",
      "url": "https://gdg.community.dev/events/details/google-gdg-alexandria-presents-alexandria-devfest-2026"
+    },
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/devfest-alexandria-2026-E2IT079HJ9R"
     }
    ],
    "proof": {
@@ -1355,7 +1577,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:10+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.7,
    "score_reasons": [
@@ -1408,7 +1630,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1465,7 +1687,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1517,7 +1739,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1569,7 +1791,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1621,7 +1843,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1673,7 +1895,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1725,7 +1947,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1777,7 +1999,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1829,7 +2051,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1881,7 +2103,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1933,7 +2155,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -1985,7 +2207,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -2037,7 +2259,7 @@
    "footfall": null,
    "kind": "TEDx Youth",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 7.6,
    "score_reasons": [
@@ -2089,7 +2311,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.8,
    "score_reasons": [
@@ -2125,7 +2347,7 @@
    "proof": {
     "url": "https://www.eventbrite.it/e/duo-gennaro-cardaropoli-margherita-santi-tickets-2006638674292",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Italian Cultural Institute in Cairo",
@@ -2162,7 +2384,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.7,
    "score_reasons": [
@@ -2170,6 +2392,52 @@
     "+0.1 free entry"
    ],
    "action": "Attend, and propose a co-hosted session.",
+   "priority": "Medium",
+   "changed": null
+  },
+  {
+   "id": "13bd8ecba2b6",
+   "title": "Our Education at Education Experts Egypt Conference 2027",
+   "description": "Building better schools starts with better management, smarter decisions, and the right technology.\nOur Education is pleased to announce its participation in Education Experts Egypt Conference 2027.\nWe'll be connecting with school owners, education leaders, and industry professionals to discuss th",
+   "category": "Education or career summit",
+   "is_flagship": false,
+   "start": "2027-01-20T09:00+02:00",
+   "end": null,
+   "has_time": true,
+   "when_text": null,
+   "more_dates": [],
+   "city": "Cairo",
+   "venue": "Cairo, Egypt",
+   "is_online": false,
+   "event_url": "https://stayhappening.com/e/our-education-at-education-experts-egypt-conference-2027-E2IT096VGV6",
+   "registration_url": null,
+   "sources": [
+    {
+     "name": "StayHappening",
+     "url": "https://stayhappening.com/e/our-education-at-education-experts-egypt-conference-2027-E2IT096VGV6"
+    }
+   ],
+   "proof": {
+    "url": "https://stayhappening.com/e/our-education-at-education-experts-egypt-conference-2027-E2IT096VGV6",
+    "kind": "Page checked",
+    "checked_at": "2027-01-02T01:53+02:00"
+   },
+   "organizer": {
+    "name": "Our Education Egypt",
+    "contacts": []
+   },
+   "price_text": null,
+   "is_free": null,
+   "footfall": null,
+   "kind": null,
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
+   "is_last_seen": false,
+   "score": 6.7,
+   "score_reasons": [
+    "Education or career summit: starts at 6.7"
+   ],
+   "action": "Ask about a booth or a career-talk slot.",
    "priority": "Medium",
    "changed": null
   },
@@ -2198,7 +2466,7 @@
    "proof": {
     "url": "https://www.eventbrite.it/e/francesco-cavestri-trio-tickets-2006639677292",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T23:51+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Italian Cultural Institute in Cairo",
@@ -2235,7 +2503,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:37+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.7,
    "score_reasons": [
@@ -2271,7 +2539,7 @@
    "proof": {
     "url": "https://www.eventbrite.it/e/duo-lucilla-rose-mariotti-alessio-enea-tickets-2006639004279",
     "kind": "Page checked",
-    "checked_at": "2027-01-01T23:51+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Italian Cultural Institute in Cairo",
@@ -2308,7 +2576,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:37+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.7,
    "score_reasons": [
@@ -2366,7 +2634,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2423,7 +2691,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2475,7 +2743,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2537,7 +2805,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2589,7 +2857,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2641,7 +2909,7 @@
    "footfall": null,
    "kind": "TEDx Standard",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 6.6,
    "score_reasons": [
@@ -2682,7 +2950,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/mohamed-fawzy_9559",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -2693,7 +2961,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2728,7 +2996,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/9966",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -2739,7 +3007,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2785,7 +3053,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2820,7 +3088,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/Box-El-3eela_8775",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -2831,7 +3099,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2877,7 +3145,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2923,7 +3191,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -2969,7 +3237,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3015,7 +3283,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3061,7 +3329,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3107,7 +3375,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3153,7 +3421,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3199,7 +3467,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3245,7 +3513,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3291,7 +3559,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3337,7 +3605,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3383,7 +3651,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3429,7 +3697,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3478,7 +3746,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3524,7 +3792,7 @@
    "footfall": null,
    "kind": "Standup Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3570,7 +3838,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3616,7 +3884,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3662,7 +3930,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3708,7 +3976,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3754,7 +4022,7 @@
    "footfall": null,
    "kind": "Ticketed show",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3800,7 +4068,7 @@
    "footfall": null,
    "kind": "Comedy",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3846,7 +4114,7 @@
    "footfall": null,
    "kind": "Concerts",
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3892,7 +4160,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 5.8,
    "score_reasons": [
@@ -3927,7 +4195,7 @@
    "proof": {
     "url": "https://2027.pgegypt.org",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "PostgreSQL Egypt",
@@ -3949,7 +4217,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.3,
    "score_reasons": [
@@ -4002,7 +4270,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.3,
    "score_reasons": [
@@ -4055,7 +4323,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T23:52+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.3,
    "score_reasons": [
@@ -4108,7 +4376,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.3,
    "score_reasons": [
@@ -4144,7 +4412,7 @@
    "proof": {
     "url": "https://www.meetup.com/cairo-board-games/events/318025819",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:08+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Cairo Board Games",
@@ -4161,7 +4429,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -4207,7 +4475,7 @@
    "footfall": null,
    "kind": "Activities",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -4242,7 +4510,7 @@
    "proof": {
     "url": "https://www.meetup.com/egyptazurecommunity/events/317052210",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Egypt Azure Community",
@@ -4259,7 +4527,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -4311,7 +4579,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -4346,7 +4614,7 @@
    "proof": {
     "url": "https://www.cairodreamin.com",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -4363,7 +4631,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:21+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -4415,7 +4683,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 4.2,
    "score_reasons": [
@@ -4450,7 +4718,7 @@
    "proof": {
     "url": "https://www.meetup.com/owasp-cairo-chapter/events/317712745",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "OWASP Cairo Chapter",
@@ -4467,7 +4735,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T23:52+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 3.7,
    "score_reasons": [
@@ -4520,7 +4788,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T23:52+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 3.7,
    "score_reasons": [
@@ -4573,7 +4841,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T23:52+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 3.7,
    "score_reasons": [
@@ -4626,7 +4894,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 3.1,
    "score_reasons": [
@@ -4679,7 +4947,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 3.0,
    "score_reasons": [
@@ -4714,7 +4982,7 @@
    "proof": {
     "url": "https://www.egypes.com/features/young-professionals",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -4736,7 +5004,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 3.0,
    "score_reasons": [
@@ -4771,7 +5039,7 @@
    "proof": {
     "url": "https://www.eventbrite.com/e/open-day-ghiet-dahshur-farm-day-use-tickets-2005993810487",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Ghiet Dahshur farm day use غيط دهشور مزرعة داي يوز",
@@ -4788,7 +5056,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.6,
    "score_reasons": [
@@ -4844,7 +5112,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.6,
    "score_reasons": [
@@ -4897,7 +5165,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:10+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.6,
    "score_reasons": [
@@ -4950,7 +5218,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T19:03+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.6,
    "score_reasons": [
@@ -5003,7 +5271,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.6,
    "score_reasons": [
@@ -5056,7 +5324,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.6,
    "score_reasons": [
@@ -5092,7 +5360,7 @@
    "proof": {
     "url": "https://www.eventbrite.co.uk/e/egypt-sacred-journey-2027-a-journey-of-initiation-activation-tickets-1999711879061",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Steve Nobel",
@@ -5109,7 +5377,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.6,
    "score_reasons": [
@@ -5145,7 +5413,7 @@
    "proof": {
     "url": "https://www.eventbrite.com/e/cairo-social-and-political-walk-tickets-2006024362870",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": "Planetwonk",
@@ -5162,7 +5430,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5199,7 +5467,7 @@
    "proof": {
     "url": "https://www.ticketsmarche.com/event/El-Leila-El-Kebira_9903",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -5210,7 +5478,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5262,7 +5530,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5314,7 +5582,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5366,7 +5634,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5412,7 +5680,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5458,7 +5726,7 @@
    "footfall": null,
    "kind": "Art & Theatre",
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5510,7 +5778,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:45+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5562,7 +5830,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5614,7 +5882,7 @@
    "footfall": null,
    "kind": null,
    "first_seen": "2027-01-01T18:59+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 1.5,
    "score_reasons": [
@@ -5651,7 +5919,7 @@
    "proof": {
     "url": "https://technesummit.com/2027",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -5680,8 +5948,8 @@
     "source": "https://technesummit.com/2027"
    },
    "kind": null,
-   "first_seen": "2027-01-02T00:09+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 9.5,
    "score_reasons": [
@@ -5716,7 +5984,7 @@
    "proof": {
     "url": "https://technesummit.com/2027",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -5745,8 +6013,8 @@
     "source": "https://technesummit.com/2027"
    },
    "kind": null,
-   "first_seen": "2027-01-02T00:09+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 9.5,
    "score_reasons": [
@@ -5781,7 +6049,7 @@
    "proof": {
     "url": "https://egyptcareersummit.com",
     "kind": "Page checked",
-    "checked_at": "2027-01-02T00:09+02:00"
+    "checked_at": "2027-01-02T02:06+02:00"
    },
    "organizer": {
     "name": null,
@@ -5791,8 +6059,8 @@
    "is_free": null,
    "footfall": null,
    "kind": null,
-   "first_seen": "2027-01-02T00:09+02:00",
-   "last_seen": "2027-01-02T00:09+02:00",
+   "first_seen": "2027-01-02T02:06+02:00",
+   "last_seen": "2027-01-02T02:06+02:00",
    "is_last_seen": false,
    "score": 9.2,
    "score_reasons": [
