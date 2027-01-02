@@ -880,6 +880,15 @@ def test_luma_calendar_keeps_only_egypt(monkeypatch):
 
 # ---------- changes and source health ----------
 
+def test_a_merged_event_stays_one_row_when_one_of_its_sites_is_down():
+    fair = {"title": "Worldview Education Fair 2027 [Cairo - Egypt]"}
+    copy_ = {"source": "StayHappening", "url": "https://s.test/1", "title": "Worldview Education Fair - [Cairo - Egypt]"}
+    before = run.build([raw(**fair), raw(**copy_)], {}, [status("Eventbrite"), status("StayHappening")], [])[0]
+    assert len(before["events"]) == 1
+    after = run.build([raw(**copy_)], before, [{**status("Eventbrite"), "status": "Blocked"}, status("StayHappening")], [])[0]
+    assert [e["title"] for e in after["events"]] == [fair["title"]]
+
+
 def test_moved_date_is_reported_for_a_week_and_repeats_are_not():
     old = run.build([raw(venue="Hall A")], {}, [status("Eventbrite")], [])[0]
     assert old["events"][0]["changed"] is None

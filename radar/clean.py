@@ -321,6 +321,9 @@ def same_event(a, b):
     (a1, a2), (b1, b2) = span(a), span(b)
     if a1 > b2 + timedelta(1) or b1 > a2 + timedelta(1):
         return False
+    # A row kept from the last run because one of its sites is down, and today's copy from its other site.
+    if (a["is_last_seen"] or b["is_last_seen"]) and span(a) == span(b) and {s["url"] for s in a["sources"]} & {s["url"] for s in b["sources"]}:
+        return True
     one, two = squash(a["title"]), squash(b["title"])
     if {s["name"] for s in a["sources"]} & {s["name"] for s in b["sources"]}:
         return one == two  # one site listing two titles means two events
