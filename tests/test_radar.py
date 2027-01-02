@@ -334,6 +334,11 @@ def test_placeholder_venue_is_not_stated(venue):
     ({"title": "EduTech Egypt Summit 2027", "is_free": True, "description": "International fair and forum for "
       "technological education, vocational training and career paths. Free entry."}, "Education or career summit", 6.8),
     ({"title": "Medical Education Summit"}, "Medical or B2B", 3.0),
+    ({"title": "Core Team Launch & Planning Meeting", "organizer": "AWS SBG at The Egyptian Chinese Univ"}, "Tour, kids or private", 1.5),
+    ({"title": "Ready to bring AI into your teaching?", "organizer": "MIU Misr International University",
+      "description": "Regional Pharmacy Faculty Development Workshop"}, "Medical or B2B", 3.2),
+    ({"title": "FRANCESCO CAVESTRI TRIO", "organizer": "Italian Cultural Institute in Cairo", "description": "Italian pianist and composer"}, "Music and festival", 5.8),
+    ({"title": "Conversation evening", "organizer": "Italian Cultural Institute in Cairo"}, "Language and culture", 6.6),
 ])
 def test_types(changes, kind, value):
     e = scored(**changes)

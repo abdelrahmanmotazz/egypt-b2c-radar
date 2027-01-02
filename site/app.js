@@ -297,8 +297,8 @@ function set(change, push) {
 }
 
 const isNew = (e) => dayOf(e.first_seen) > launch && dayOf(e.first_seen) > today - 7;
-// A TED profile says who leads the event. It is not a way to write to them.
-const reaches = (c) => !c.type.startsWith('TED profile');
+// A way to write to someone. A TED profile or an organizer's page only says who they are.
+const reaches = (c) => ['email', 'whatsapp', 'facebook', 'instagram'].includes(c.type);
 const reach = (e) => e.organizer.contacts.filter(reaches);
 const pitchBy = (e) => (e.from === null ? null : e.from - LEAD);
 const inTimeToPitch = (e) => e.from !== null && !e.is_online && pitchBy(e) >= today;
@@ -370,12 +370,12 @@ function showTiles() {
   showTrust();
 }
 
-// Strongest first among the events whose last day to pitch is within a week. With none of those, the nearest deadlines.
+// Strongest first among the events whose last day to pitch is within a week. With fewer than four of those, the nearest deadlines, so the tile is never near empty.
 function showReady(here) {
-  const due = here.filter(PICKS.due).sort(ORDER.score), open = here.filter(PICKS.pitch).sort(ORDER.due), id = due.length ? 'due' : 'pitch', all = due.length ? due : open;
+  const due = here.filter(PICKS.due).sort(ORDER.score), open = here.filter(PICKS.pitch).sort(ORDER.due), busy = due.length > 3, id = busy ? 'due' : 'pitch', all = busy ? due : open;
   put($('#ready'), [
-    h('button.cap', { type: 'button', 'data-f': 'ready', title: 'Scores 6.0 or more, in person, contact stated', onclick: () => set(state.only === id ? { only: '' } : { ...NO_FILTER, only: id }) },
-      h('h2', null, due.length ? 'Ready to pitch this week' : 'Next to pitch'), h('b', null, String(all.length)), icon('next')),
+    h('button.cap', { type: 'button', 'data-f': 'ready', title: 'Scores 6.0 or more, in person, with an email, WhatsApp, Facebook or Instagram', onclick: () => set(state.only === id ? { only: '' } : { ...NO_FILTER, only: id }) },
+      h('h2', null, busy ? 'Ready to pitch this week' : 'Next to pitch'), h('b', null, String(all.length)), icon('next')),
     all.length ? h('ol', null, all.slice(0, 4).map((e) => h('li', null,
       h('b.num.' + e.tier, null, h('span.sr', null, 'Score '), e.score.toFixed(1)),
       named('button.name', e, { type: 'button', 'data-f': 'ready-' + e.key, title: e.title, onclick: () => openEvent(e) }),
@@ -1151,7 +1151,7 @@ function drawLeads(list) {
       h('ol', null, find.map((e) => h('li', null, h('b.num.' + e.tier, null, e.score.toFixed(1)), named('button.name', e, { type: 'button', 'data-f': 'find-' + e.key, 'data-open': e.key, onclick: () => openEvent(e) }),
         h('span.meta' + (inTimeToPitch(e) ? '' : '.late'), null, inTimeToPitch(e) ? `pitch by ${shortDay(pitchBy(e))}, ${timeLeft(e)}` : `overdue, ${until(e)}`), h('span.searches', null, searches(e.organizer.name || e.title)))))),
     h('div.lead-line', null,
-      h('p', null, h('b', null, `${withContact} of ${rows.length}`), ' organizers have a contact published on their own or the event page. For the rest, use the searches.'),
+      h('p', null, h('b', null, `${withContact} of ${rows.length}`), ' organizers have an email, WhatsApp, Facebook or Instagram published on their own or the event page. For the rest, use the searches.'),
       h('button.btn', { type: 'button', onclick: () => exportLeads(rows) }, 'Export leads CSV')),
     h('ul.leads', null, rows.map((r) => {
       const first = r.events.reduce((m, e) => (e.score > m.score ? e : m));
@@ -1266,7 +1266,7 @@ function deadline(e) {
 const isEmail = (v) => /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(v || '');
 const contactName = (c) => (isEmail(c.value) ? 'Email' : c.type === 'whatsapp' ? 'WhatsApp' : c.type[0].toUpperCase() + c.type.slice(1));
 const contactLink = (c, label) => (isEmail(c.value) ? h('a', { href: 'mailto:' + c.value }, label || c.value) : out(c.value, label || contactName(c)));
-const bestContacts = (e) => [...reach(e)].sort((a, b) => isEmail(b.value) - isEmail(a.value) || (b.type === 'whatsapp') - (a.type === 'whatsapp'));
+const bestContacts = (e) => e.organizer.contacts.filter((c) => reaches(c) || c.type === 'organizer page').sort((a, b) => reaches(b) - reaches(a) || isEmail(b.value) - isEmail(a.value) || (b.type === 'whatsapp') - (a.type === 'whatsapp'));
 
 function essentials(e) {
   const [by, note] = deadline(e), to = bestContacts(e), at = e.proof.checked_at;

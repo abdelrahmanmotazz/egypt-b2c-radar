@@ -49,22 +49,29 @@ LANGUAGE = (r"toastmasters?|public speaking|language|conversation|english|german
 MUSIC = (r"concert|festival|music|live (?:band|show)|dj|orchestra|opera|party|theat(?:er|re)|comedy|stand ?up|"
          r"حفله|حفل|مهرجان|موسيقي|مسرح|مسرحيه")
 
+INTERNAL = r"core team|(?:planning|board|committee|internal|team) meeting|members only"
+STAFF = r"faculty development|in(?:to)? your teaching|teacher training|school owners"
+PLAYERS = r"pianist|violin(?:ist)?|cell(?:o|ist)|quartet|jazz|on drums"
+
 
 def event_type(r):
-    """One type per event, from title and organizer; the description only settles who it is for."""
+    """One type per event, from title and organizer; the description only settles who it is for and whether it is a concert."""
     title, kind = fold(r["title"]), fold(r.get("kind"))
     head = f"{title} {fold(r['organizer']['name'])}"
     about = fold(r["description"])
+    told = f"{title} {about}"
     by_students = has(CAMPUS, head)
     if r["is_flagship"]:
         return "Flagship"
     if kind.startswith("tedx"):
         return {"tedx university": "University conference", "tedx youth": "Student activity"}.get(
             kind, "Language and culture")
-    if has(TOUR, title) or has("kids show", kind) or has(TOUR_ABOUT, about):
+    if has(TOUR + "|" + INTERNAL, title) or has("kids show", kind) or has(TOUR_ABOUT, about):
         return "Tour, kids or private"
     if has(CAREER, title):
         return "Career fair"
+    if has(STAFF, told):
+        return "Medical or B2B"
     if has(MEDICAL, head):
         return "Student-run medical" if has(STUDENT + "|student union", head) else "Medical or B2B"
     if has(TRADE, head) and not by_students:
@@ -75,8 +82,10 @@ def event_type(r):
         return "Hackathon or youth summit"
     if by_students:
         return "Student activity"
-    if has(MEETING, title) and has(EDUCATION, f"{title} {about}"):
+    if has(MEETING, title) and has(EDUCATION, told):
         return "Education or career summit"
+    if has(PLAYERS, told):  # before LANGUAGE: a concert by the Italian Cultural Institute is not a language event
+        return "Music and festival"
     if has(LANGUAGE, head):
         return "Language and culture"
     if kind not in ("", "activities") or has(MUSIC, title):  # kind is the ticket shop's own category
