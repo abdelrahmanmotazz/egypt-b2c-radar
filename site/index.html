@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Egypt B2C RADAR</title>
 <meta name="description" content="Youth and student events across Egypt for the next six months, scored for booths, partnerships and leads.">
-<meta name="theme-color" content="#06080C">
+<meta name="theme-color" content="#08090B">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Egypt B2C RADAR">
@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://egypt-b2c-radar.vercel.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Egypt B2C RADAR: a dial of ticks around a map of Egypt, one tick per event">
+<meta property="og:image:alt" content="Egypt B2C RADAR: a timeline with one tick per event, flagships in amber">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/readex-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -36,8 +36,6 @@
   <symbol id="i-filter" viewBox="0 0 20 20"><path d="M2.500 5h15M5.500 10h9M8.500 15h3"/></symbol>
   <symbol id="i-panel" viewBox="0 0 20 20"><path d="M3 6h8M15 6h2M3 14h2M9 14h8M13 4v4M7 12v4"/></symbol>
   <symbol id="i-scrape" viewBox="0 0 20 20"><path d="M16.500 10a6.500 6.500 0 1 1-2-4.700M16.500 2.500v4h-4"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7.500 5v10M12.500 5v10"/></symbol>
-  <symbol id="i-play" viewBox="0 0 20 20"><path d="M7 4.500 15 10l-8 5.500z"/></symbol>
   <symbol id="i-check" viewBox="0 0 20 20"><path d="m4 10.500 4 4 8-9"/></symbol>
   <symbol id="i-map" viewBox="0 0 20 20"><path d="M2.500 4.500 7.500 3l5 1.500 5-1.500v12.500l-5 1.500-5-1.500-5 1.500zM7.500 3v12.500M12.500 4.500V17"/></symbol>
   <symbol id="i-dense" viewBox="0 0 20 20"><path d="M3 4h14M3 8h14M3 12h14M3 16h14"/></symbol>
@@ -52,94 +50,80 @@
   <symbol id="i-pen" viewBox="0 0 20 20"><path d="M3 17l1-4L13.500 3.500l3 3L7 16zM11.500 5.500l3 3"/></symbol>
   <symbol id="i-min" viewBox="0 0 20 20"><path d="M4 14h12"/></symbol>
   <symbol id="i-up" viewBox="0 0 20 20"><path d="m4 12 6-6 6 6"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 20 20"><path d="M7 7h10v10H7zM13 7V3H3v10h4"/></symbol>
   <symbol id="i-theme" viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 0 14zM10 3a7 7 0 0 1 0 14"/></symbol>
   <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
-  <symbol id="i-event" viewBox="0 0 20 20"><path d="M4 6v8M8 3v14M12 7v6M16 5v10"/></symbol>
+  <symbol id="i-date" viewBox="0 0 20 20"><path d="M3 4.500h14V17H3zM3 8.500h14M10 10.500v4M8 12.500h4"/></symbol>
 </svg>
 
-<canvas id="field" aria-hidden="true"></canvas>
-<div id="glow" aria-hidden="true"></div>
 <a class="skip" href="#view">Skip to events</a>
 
 <header class="bar">
-  <div class="brand">
-    <h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 17.500 6 16M3 11.500l3 .3M5.800 6l2.300 2M10.500 3.300l.7 2.900M21 11.500l-3 .3M18.200 6l-2.300 2M20.500 17.500 18 16"/><path class="lead" d="M14.800 1.500 13.600 7"/></svg><span>Egypt B2C <b>RADAR</b></span></h1>
-    <p id="mini" aria-hidden="true"></p>
-  </div>
+  <h1 translate="no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 17.500 6 16M3 11.500l3 .3M5.800 6l2.300 2M10.500 3.300l.7 2.900M21 11.500l-3 .3M18.200 6l-2.300 2M20.500 17.500 18 16"/><path class="lead" d="M14.800 1.500 13.600 7"/></svg><span>Egypt B2C <b>RADAR</b></span></h1>
   <nav id="nav" aria-label="Views"></nav>
   <div class="tools">
     <button class="btn find" id="open-palette" type="button" aria-label="Jump to event" aria-keyshortcuts="Control+K">
-      <svg><use href="#i-search"/></svg><span>Jump to event</span><kbd>Ctrl K</kbd>
+      <svg aria-hidden="true"><use href="#i-search"/></svg><kbd>Ctrl K</kbd>
     </button>
     <button class="btn" id="scrape" type="button" title="Read all sources again. Needs the team passcode.">
-      <svg><use href="#i-scrape"/></svg><span>Scrape now</span>
+      <svg aria-hidden="true"><use href="#i-scrape"/></svg><span>Scrape now</span>
     </button>
-    <button class="btn" id="open-panel" type="button" aria-label="Sources and display">
-      <svg><use href="#i-panel"/></svg>
+    <button class="btn" id="open-panel" type="button" aria-label="Sources and display" title="Sources and display">
+      <svg aria-hidden="true"><use href="#i-panel"/></svg>
     </button>
   </div>
 </header>
 
 <section class="deck" id="deck" aria-label="Overview">
-  <canvas id="dial" aria-hidden="true"></canvas>
-  <div class="where">
-    <div id="path" role="group" aria-label="Place. Choose one to filter."></div>
-    <p id="fresh"></p>
+  <div class="strip">
+    <div id="kpis" role="group" aria-label="Counts. Choose one to filter."></div>
+    <button id="fresh" type="button"></button>
   </div>
-  <div id="kpis"></div>
-  <div id="signal"></div>
-  <button id="dial-pause" type="button" aria-label="Pause the radar" aria-pressed="false" title="Pause the radar"><svg><use href="#i-pause"/></svg></button>
-  <div class="time" role="group" aria-label="Timeline">
-    <div class="time-head">
-      <fieldset class="seg" id="scale"><legend class="sr">Time range</legend></fieldset>
-      <p id="time-says"></p>
-      <p class="key" aria-hidden="true"><span class="flag"><i></i>Flagship</span><span class="high"><i></i>High</span><span class="medium"><i></i>Medium</span><span class="low"><i></i>Low</span></p>
+  <div class="lead">
+    <div id="signal"></div>
+    <div class="time" role="group" aria-label="Timeline">
+      <div class="time-head">
+        <p id="time-says"></p>
+        <fieldset class="seg" id="scale"><legend class="sr">Time range</legend></fieldset>
+      </div>
+      <div class="scope-box"><div id="scope"></div><div id="flags" aria-hidden="true"></div></div>
     </div>
-    <div id="scope"></div>
   </div>
 </section>
-
-<section id="ticker" aria-label="Next 14 days"></section>
 
 <form class="filters" id="filters" role="search">
   <label class="search">
     <span class="sr">Search events in Arabic or English</span>
-    <svg><use href="#i-search"/></svg>
-    <input name="q" type="search" placeholder="Search events" autocomplete="off" enterkeyhint="search">
+    <svg aria-hidden="true"><use href="#i-search"/></svg>
+    <input name="q" type="search" placeholder="Search events…" autocomplete="off" enterkeyhint="search">
   </label>
   <button class="btn" id="more-filters" type="button" aria-expanded="false" aria-controls="fields">
-    <svg><use href="#i-filter"/></svg><span>Filters</span>
+    <svg aria-hidden="true"><use href="#i-filter"/></svg><span>Filters</span>
   </button>
   <div id="fields" role="group" aria-label="Filters">
     <h2 class="sheet-only">Filters</h2>
-    <label><span>City</span><select name="city"><option value="">All Egypt</option></select></label>
+    <label><span>Place</span><select name="city"><option value="">All Egypt</option></select></label>
+    <label><span>When</span><select name="when"><option value="">Any date</option></select></label>
+    <label><span>Priority</span><select name="pri"><option value="">Any priority</option></select></label>
+    <label><span>Status</span><select name="only"><option value="">Any status</option></select></label>
     <label><span>Type</span><select name="cat"><option value="">All types</option></select></label>
     <label><span>Source</span><select name="src"><option value="">All sources</option></select></label>
-    <label><span>Priority</span><select name="pri"><option value="">All priorities</option></select></label>
-    <label class="check"><input name="flag" type="checkbox" value="1"><span>Flagships</span></label>
-    <label><span>Status</span><select name="only"><option value="">Any status</option></select></label>
     <label><span>Sort</span><select name="sort"><option value="">Highest score</option></select></label>
     <div class="sheet-only acts"><button class="btn" id="sheet-clear" type="button">Clear all</button><button class="btn main" id="sheet-show" type="button">Show events</button></div>
   </div>
-  <button class="btn" id="density" type="button" aria-pressed="false" aria-label="Compact rows" title="Compact rows (D)"><svg><use href="#i-dense"/></svg></button>
+  <div class="tally">
+    <p id="count" role="status"></p>
+    <div id="chips"></div>
+    <div id="picks"></div>
+    <button class="link" id="clear" type="button" hidden>Clear</button>
+  </div>
+  <button class="btn" id="density" type="button" aria-pressed="false" aria-label="Compact rows" title="Compact rows (D)"><svg aria-hidden="true"><use href="#i-dense"/></svg></button>
 </form>
 
-<div class="tally">
-  <p id="count" role="status"></p>
-  <div id="chips"></div>
-  <div id="picks"></div>
-  <button class="link" id="clear" type="button" hidden>Clear all</button>
-</div>
+<main id="view" tabindex="-1" class="loading"><p role="status" class="sr">Loading events…</p><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></main>
 
-<main id="view" tabindex="-1" class="loading"><p role="status">Sweeping Egypt for events…</p><div aria-hidden="true"><b></b><i></i><i></i><i></i><u></u><u></u><u></u></div></main>
-
+<section id="queue" aria-label="Needs a date" hidden></section>
 <section id="horizon" aria-label="Horizon" hidden></section>
-
-<footer class="foot">
-  <div id="sky" aria-hidden="true"></div>
-  <div id="health"></div>
-</footer>
+<footer id="health" aria-label="Source health"></footer>
 
 <dialog id="drawer" class="drawer" aria-labelledby="drawer-title"></dialog>
 <dialog id="dock" aria-labelledby="dock-title"></dialog>
@@ -151,9 +135,9 @@
   <div class="ask"><svg aria-hidden="true"><use href="#i-search"/></svg><button id="palette-back" type="button" hidden></button>
   <input id="palette-q" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-label="Type an event, view or command" placeholder="Event, view or command" autocomplete="off"></div>
   <ul id="palette-list" role="listbox" aria-label="Results"></ul>
-  <p class="keys"><span><kbd>Enter</kbd> <b id="palette-main">Open</b></span><button id="palette-more" type="button">Actions <kbd>Ctrl Enter</kbd></button></p>
+  <p class="keys"><span><kbd>Enter</kbd> <b id="palette-main">Open</b></span><button id="palette-more" type="button">Actions <kbd>Ctrl Enter</kbd></button><span class="nav-hint"><kbd>↑</kbd> <kbd>↓</kbd> Move</span></p>
 </dialog>
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <noscript><p class="empty">This page needs JavaScript. The full list is also in <a href="events.csv">events.csv</a>.</p></noscript>
 </body>
 </html>
