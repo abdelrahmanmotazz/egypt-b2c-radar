@@ -742,6 +742,38 @@ def test_security_header_allows_exactly_the_inline_script():
     assert hashes == [base64.b64encode(hashlib.sha256(i.encode()).digest()).decode() for i in inline]
 
 
+def phrases(js):
+    """The keys of every T`...` and T('...'), with each ${...} as {}. Templates nest, so this walks instead of matching."""
+    for at in re.finditer(r"(?<![\w$])T`", js):
+        key, i = "", at.end()
+        while js[i] != "`":
+            if js[i:i + 2] != "${":
+                key, i = key + js[i], i + 1
+                continue
+            key, depth, i = key + "{}", 1, i + 2
+            while depth:
+                if js[i] == "`":  # a template inside the value
+                    i = js.index("`", i + 1)
+                depth, i = depth + (js[i] == "{") - (js[i] == "}"), i + 1
+        yield key
+    yield from re.findall(r"(?<![\w$])T\('([^']+)'\)", js)
+
+
+def test_every_interface_phrase_has_arabic():
+    site = Path(__file__).parent.parent / "site"
+    js = (site / "app.js").read_text(encoding="utf-8")
+    table = js[js.index("const AR = {"):js.index("\n};")]
+    arabic = {a or b for a, b in re.findall(r"""(?:^|[{,])\s*(?:'((?:[^'\\]|\\.)+)'|([A-Za-z]\w*)): ['"`]""", table, re.M)}
+    body = re.sub(r"<(svg|noscript|h1|kbd).*?</\1>", "", (site / "index.html").read_text(encoding="utf-8").split("<body>")[1], flags=re.S)
+    html = re.findall(r'(?:aria-label|title|placeholder)="([^"]+)"', body) + [s.strip() for s in re.findall(r">([^<]+)<", body)]
+    used = set(phrases(js)) | {s for s in html if re.search("[A-Za-z]{2}", s)}
+    used |= set(score.TYPES) | {row[2] for row in score.TYPES.values()} | {city for city, _ in clean.CITIES}
+    used |= {"students named as audience", "university organizer", "free entry", "online only"}
+    assert len(used) > 400
+    same = {"CSV", "ICS"}
+    assert sorted(s for s in used - same if re.search("[A-Za-z]{2}", s) and s.replace("'", "\\'") not in arabic and s not in arabic) == []
+
+
 # ---------- speed: reuse, pacing, lists ----------
 
 def test_unchanged_page_is_confirmed_with_a_304_and_never_sent_again():

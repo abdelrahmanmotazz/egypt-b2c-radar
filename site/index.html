@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/readex-latin.woff2" as="font" type="font/woff2" crossorigin>
-<script>try { document.documentElement.dataset.theme = localStorage.getItem('radar.theme') || 'night'; } catch (e) {}</script>
+<script>{ const d = document.documentElement, speak = (l) => { if (l === 'ar') { d.lang = l; d.dir = 'rtl'; } }, asked = new URLSearchParams(location.search).get('lang'); speak(asked); try { if (!asked) speak(localStorage.getItem('radar.lang')); d.dataset.theme = localStorage.getItem('radar.theme') || 'night'; } catch (e) {} }</script>
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="styles.css">
 <script src="clipper.js" defer></script>
@@ -100,6 +100,7 @@
     <button class="btn" id="scrape" type="button" title="Read all sources again. Needs the team passcode.">
       <svg aria-hidden="true"><use href="#i-scrape"/></svg><span>Scrape</span>
     </button>
+    <button class="btn" id="lang" type="button" lang="ar">العربية</button>
     <button class="btn" id="open-panel" type="button" aria-label="Sources and display" title="Sources and display">
       <svg aria-hidden="true"><use href="#i-panel"/></svg>
     </button>
