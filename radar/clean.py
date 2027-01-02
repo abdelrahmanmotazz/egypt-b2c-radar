@@ -304,7 +304,7 @@ def row(raw):
     }
 
 
-RANK = {"Official": 0, "TEDx": 1, "GDG": 1, "Announcement": 1, "StayHappening": 3, "Instagram": 3}  # whose link and title lead when sources are merged
+RANK = {"Official": 0, "TEDx": 1, "GDG": 1, "Announcement": 1, "StayHappening": 3, "dev.events": 3, "Instagram": 3}  # whose link and title lead when sources are merged
 
 
 def rank(r):

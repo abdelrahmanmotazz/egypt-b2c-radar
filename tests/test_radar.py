@@ -190,6 +190,21 @@ def test_an_olympiad_is_a_youth_event():
     assert scored(title="الأولمبياد المصري للذكاء الاصطناعي 2027")["category"] == "Hackathon or youth summit"
 
 
+def test_devevents_gives_days_without_an_hour(monkeypatch):
+    monkeypatch.setattr(sources, "known", lambda source: {})
+    def page_of(*names):
+        return '<script type="application/ld+json">' + json.dumps([{"@type": "EducationEvent", "name": n, "url": f"https://dev.events/conferences/{n[:3]}",
+            "startDate": "2027-04-16T00:00:00.000+00:00", "endDate": "2027-04-17T00:00:00.000+00:00",
+            "location": {"@type": "Place", "name": f"Cairo, {c}", "address": {"addressLocality": "Cairo", "addressRegion": c}}}
+            for n, c in names]) + "</script>"
+    pages = {"https://dev.events/AF/EG": page_of(("KCD Cairo 2027", "Egypt"), ("Elsewhere Conf", "Illinois"))}
+    pages["https://dev.events/conferences/KCD"] = page_of(("KCD Cairo 2027", "Egypt"))
+    events, drops = sources.devevents(FakeWeb(pages))
+    row = clean.row(events[0])
+    assert (row["title"], row["start"], row["end"], row["has_time"], row["city"]) == ("KCD Cairo 2027", "2027-04-16", "2027-04-17", False, "Cairo")
+    assert len(events) == 1 and [d[2] for d in drops] == ["not in Egypt or not stated"]
+
+
 def test_same_words_in_another_order_are_one_event():
     assert clean.similar("DevFest Alexandria 2026", "Alexandria DevFest 2026")
     assert not clean.similar("DevFest Alexandria 2026", "DevFest Cairo 2026") and not clean.similar(None, None)

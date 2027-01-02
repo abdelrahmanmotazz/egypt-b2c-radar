@@ -469,6 +469,25 @@ def luma(web):
     return open_events(web, "Luma", known("Luma") | found, drops, marks), drops
 
 
+def devevents(web):
+    """Developer conferences in Egypt, one list. It knows the days only and writes them as midnight UTC."""
+    found, drops, marks = {}, [], {}
+    listed = ld_events(soup_of(web.get("https://dev.events/AF/EG")[1]))
+    for e in listed:
+        url = clean.canonical(str(e.get("url")))
+        reason = clean.reject(from_ld(e, url, "dev.events"))
+        if reason:
+            drops.append(("dev.events", e["name"], reason, url))
+        else:
+            found[url], marks[url] = e["name"], ld_mark(e)
+    if not listed:
+        raise RuntimeError("list page held no structured events; layout may have changed")
+    events = open_events(web, "dev.events", known("dev.events") | found, drops, marks)
+    for e in events:
+        e["start"], e["end"] = e["start"][:10], e["end"] and e["end"][:10]
+    return events, drops
+
+
 STAYHAPPENING_PAGES = ("cairo", "cairo--education", "cairo--conferences", "alexandria-eg")
 STUDENT_TYPES = {"Career fair", "University conference", "Hackathon or youth summit", "Student activity", "Education or career summit"}
 COURSE = re.compile(r"(?<!\w)(courses?|certificates?|certification|diploma|program(me)?|كورس|دوره|دورات|برنامج|دبلومه)(?!\w)")
@@ -1080,7 +1099,8 @@ def all_sources(web):
     watch = json.loads((DATA / "watchlist.json").read_text(encoding="utf-8"))
     jobs = {"Eventbrite": lambda: eventbrite(web), "Meetup": lambda: meetup(web),
             "TicketsMarche": lambda: ticketsmarche(web), "TEDx": lambda: tedx(web), "GDG": lambda: gdg(web),
-            "Luma": lambda: luma(web), "StayHappening": lambda: stayhappening(web), "Instagram": instagram, "Added by team": manual}
+            "Luma": lambda: luma(web), "StayHappening": lambda: stayhappening(web),
+            "dev.events": lambda: devevents(web), "Instagram": instagram, "Added by team": manual}
     for entry in watch:
         jobs["Official: " + entry["name"]] = lambda entry=entry: official(web, entry, by_hand())
     return jobs
