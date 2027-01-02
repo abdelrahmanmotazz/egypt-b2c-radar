@@ -186,6 +186,10 @@ def test_stayhappening_opens_only_student_events(monkeypatch):
     assert [d[2] for d in drops] == ["not a student event, or a paid course"] * 3 + ["not in Egypt or not stated", "listed twice"]
 
 
+def test_an_olympiad_is_a_youth_event():
+    assert scored(title="الأولمبياد المصري للذكاء الاصطناعي 2027")["category"] == "Hackathon or youth summit"
+
+
 def test_same_words_in_another_order_are_one_event():
     assert clean.similar("DevFest Alexandria 2026", "Alexandria DevFest 2026")
     assert not clean.similar("DevFest Alexandria 2026", "DevFest Cairo 2026") and not clean.similar(None, None)

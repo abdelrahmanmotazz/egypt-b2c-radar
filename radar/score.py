@@ -42,7 +42,7 @@ CAREER = (r"(?:career|careers|employment|job|jobs|recruitment|internship)s? (?:f
           r"ملتقي (?:ال)?توظيف|معرض (?:ال)?توظيف|يوم (?:ال)?توظيف")
 MEETING = r"conference|forum|summit|congress|symposium|مؤتمر|ملتقي|منتدي"
 EDUCATION = r"education|edu ?tech|ed ?tech|vocational training|career paths?|careers"
-YOUTH = (r"hackathon|ideathon|model united nations|m ?u ?n|youth|ngos?|volunteer\w*|leadership (?:summit|conference|camp)|"
+YOUTH = (r"hackathon|ideathon|olympiads?|اولمبياد|الاولمبياد|model united nations|m ?u ?n|youth|ngos?|volunteer\w*|leadership (?:summit|conference|camp)|"
          r"هاكاثون|شباب|الشباب|تطوع")
 LANGUAGE = (r"toastmasters?|public speaking|language|conversation|english|german|deutsch|french|spanish|italian|"
             r"cultur(?:e|al)|book (?:club|fair)|poetry|storytelling|debate|لغه|ثقافه|ثقافي|معرض الكتاب")
