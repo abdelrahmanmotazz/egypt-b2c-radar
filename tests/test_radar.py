@@ -878,6 +878,13 @@ def test_instagram_api_to_dataset(monkeypatch, tmp_path):
     assert [e["title"] for e in got["events"]] == ["Hackathon Cairo"] and [r["title"] for r in got["review"]] == ["Workshop in Cairo soon"]
 
 
+def test_accounts_take_turns_in_the_review_list(monkeypatch, tmp_path):
+    monkeypatch.setattr(sources, "POSTS", tmp_path / "i.json")
+    accounts = [{"username": u, "name": u, "posts": [post(f"{u} workshop {n} soon") for n in range(2)]} for u in ("busy", "small")]
+    (tmp_path / "i.json").write_text(json.dumps({"at": clean.now().isoformat(), "accounts": accounts, "problems": {}, "stopped": None}), encoding="utf-8")
+    assert [d[1] for d in sources.instagram()[1]] == ["busy workshop 0 soon", "small workshop 0 soon", "busy workshop 1 soon", "small workshop 1 soon"]
+
+
 def test_expired_instagram_token_says_so_and_stops(monkeypatch, tmp_path):
     data, seen = instagram_run(lambda r: sources.httpx.Response(400, json={"error": {"code": 190}}))
     assert len(seen) == 1 and "token expired" in data["stopped"]

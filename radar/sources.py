@@ -1079,21 +1079,24 @@ def instagram():
         raise Blocked("Not connected: needs the team's API token")
     if data["stopped"] and not data["accounts"]:
         raise Blocked(data["stopped"])
-    events, drops, taken = [], [], set()
+    events, drops, taken, held = [], [], set(), []
     for name, reason in data["problems"].items():
         drops.append(("Instagram", name, "account not readable: " + reason, f"https://www.instagram.com/{name}/"))
     for account in data["accounts"]:
+        turn = 0
         for post in account["posts"]:
             raw, doubt = from_post(post, account)
             title = (clean.text(post.get("caption")) or "").split("\n")[0][:120]
             if doubt:
-                drops.append(("Instagram", title, REVIEW, post["permalink"]))
+                held.append((turn, ("Instagram", title, REVIEW, post["permalink"])))
+                turn += 1
             elif raw and (account["username"], raw["start"][:10]) in taken:
                 drops.append(("Instagram", title, "another post about the same day", raw["url"]))
             elif raw:
                 taken.add((account["username"], raw["start"][:10]))
                 events.append(raw)
-    return events, drops
+    # The site shows the first 30 of these, so the accounts take turns: one busy account must not fill the list.
+    return events, drops + [d for _, d in sorted(held, key=lambda h: h[0])]
 
 
 def all_sources(web):
