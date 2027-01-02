@@ -304,7 +304,7 @@ def row(raw):
     }
 
 
-RANK = {"Official": 0, "TEDx": 1, "GDG": 1, "Announcement": 1, "StayHappening": 3}  # whose link and title lead when sources are merged
+RANK = {"Official": 0, "TEDx": 1, "GDG": 1, "Announcement": 1, "StayHappening": 3, "Instagram": 3}  # whose link and title lead when sources are merged
 
 
 def rank(r):
@@ -324,6 +324,10 @@ def same_event(a, b):
     one, two = squash(a["title"]), squash(b["title"])
     if {s["name"] for s in a["sources"]} & {s["name"] for s in b["sources"]}:
         return one == two  # one site listing two titles means two events
+    for post, other in ((a, b), (b, a)):  # an account's countdown post about the event that carries its name
+        name = squash(post["organizer"]["name"])
+        if post["sources"][0]["name"] == "Instagram" and len(name) >= 8 and name in squash(other["title"]) and span(a) == span(b):
+            return True
     # Two sites, same hour, same city, same opening words: one event worded differently.
     return similar(a["title"], b["title"]) or (a["has_time"] and a["start"] == b["start"] and one[:12] == two[:12])
 

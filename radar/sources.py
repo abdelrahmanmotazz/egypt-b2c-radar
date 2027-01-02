@@ -8,6 +8,7 @@ import json
 import re
 import threading
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1010,9 +1011,10 @@ DEADLINE = re.compile(r"(?<!\w)(deadline|apply (by|before)|register (by|before)|
 def from_post(post, account):
     """(raw event or None, reason it needs a person or None). Both None: not about an event.
 
-    The caption must give one coming date and a place in Egypt. Nothing is filled in from elsewhere.
+    The caption must give one coming date and a city in Egypt: "Egyptian startups" can be invited to Tokyo. Nothing is filled in from elsewhere.
     """
-    caption = clean.text(post.get("caption")) or ""
+    # NFKC turns the bold and italic letters people paste into captions back into plain ones.
+    caption = clean.text(unicodedata.normalize("NFKC", str(post.get("caption") or ""))) or ""
     lines, link = caption.split("\n"), str(post.get("permalink") or "")
     try:
         posted = datetime.strptime(str(post.get("timestamp")), "%Y-%m-%dT%H:%M:%S%z")
@@ -1032,7 +1034,7 @@ def from_post(post, account):
     city = clean.city_of([caption])
     if len(found) != 1:
         return None, f"{len(found)} dates" if found else "no readable date"
-    if not city and not clean.EGYPT_WORDS.search(clean.fold(caption)):
+    if not city:
         return None, "no place in Egypt stated"
     if len(lines[0]) > 120:
         return None, "no clear title"

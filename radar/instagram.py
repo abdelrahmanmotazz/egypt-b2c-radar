@@ -72,7 +72,7 @@ def main():
         data = collect(client, [a["username"] for a in sources.social()["instagram"]])
     sources.POSTS.parent.mkdir(exist_ok=True)
     sources.POSTS.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(data['accounts'])} accounts read, {len(data['problems'])} not readable. {data['stopped'] or ''}")
+    print(f"{len(data['accounts'])} accounts read, {len(data['problems'])} not readable ({', '.join(data['problems'])}). {data['stopped'] or ''}")
     return 0
 
 

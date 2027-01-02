@@ -810,9 +810,23 @@ def test_instagram_caption_becomes_an_event():
 @pytest.mark.parametrize("caption, doubt", [
     ("Workshop in Cairo soon", "no readable date"), ("Workshop in Cairo 5 Feb, and again 9 March", "2 dates"),
     ("Workshop 5 February", "no place in Egypt stated"), ("Summit in Istanbul, 5 February", "no place in Egypt stated"),
+    ("Summit in Tokyo for Egyptian startups, 5 February", "no place in Egypt stated"),
     ("Workshop in Cairo\nDeadline 5 February", "no readable date")])
 def test_unclear_caption_goes_to_review_not_to_the_list(caption, doubt):
     assert sources.from_post(post(caption), ACCOUNT) == (None, doubt)
+
+
+def test_bold_letters_in_a_caption_are_read():
+    e, _ = sources.from_post(post("𝗖𝗮𝗿𝗲𝗲𝗿 𝗙𝗮𝗶𝗿\n𝟭𝟱 𝗙𝗲𝗯𝗿𝘂𝗮𝗿𝘆, 𝗖𝗮𝗶𝗿𝗼"), ACCOUNT)
+    assert (e["title"], e["start"]) == ("Career Fair", "2027-02-15")
+
+
+def test_a_countdown_post_joins_the_event_named_after_its_account():
+    show = {"source": "Official: Show", "title": "Egypt Energy Show | Young Professionals 2027", "start": "2027-03-30", "end": "2027-04-01"}
+    countdown = {**show, "source": "Instagram", "title": "Just 3 months until we meet in Cairo", "organizer": "Egypt Energy Show"}
+    out, merged = clean.merge(rows(countdown, show))
+    assert merged == 1 and out[0]["title"] == show["title"]
+    assert clean.merge(rows({**countdown, "start": "2027-03-29"}, show))[1] == 0
 
 
 def test_posts_that_are_not_events_or_are_old_are_ignored():
