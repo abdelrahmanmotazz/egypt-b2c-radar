@@ -1,5 +1,5 @@
 // Keeps the last page and list that loaded, for venues with no signal. The network always goes first.
-const CACHE = 'radar-1';
+const CACHE = 'radar-2';
 const SHELL = ['./', 'styles.css', 'art.js', 'app.js', 'scene.js', 'clipper.js', 'icon.svg', 'manifest.json', 'events.json', 'fonts/archivo-latin.woff2', 'fonts/readex-latin.woff2', 'fonts/readex-arabic.woff2'];
 
 addEventListener('install', (ev) => { ev.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => skipWaiting())); });
