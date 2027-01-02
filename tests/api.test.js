@@ -52,13 +52,10 @@ async function call(body, method = 'POST') {
   let r = await ask('scrape');
   assert.deepEqual([r.code, r.body.run], [200, 9]);
   assert.deepEqual(calls[1].body, { ref: 'main', inputs: { mode: 'scrape' } });
-  runs = [run(29)];
-  r = await ask('scrape');
-  assert.equal(r.code, 429); assert.match(r.body.error, /1 minute\./); assert.equal(calls.length, 1);
-  runs = [run(31)];
-  assert.equal((await ask('scrape')).code, 200);
-  runs = [run(1, { display_title: 'add' }), run(2, { conclusion: 'cancelled' }), run(40)];
-  assert.equal((await ask('scrape')).code, 200, 'adding an event does not start the cooldown');
+  runs = [run(0)];
+  assert.deepEqual((await ask('scrape')).body, { run: 9 }, 'no cooldown: a run that just finished does not block the next');
+  runs = [run(1, { display_title: 'add', status: 'in_progress', conclusion: null })];
+  assert.deepEqual((await ask('scrape')).body, { run: 9 }, 'an event being added is not a scrape to join');
   runs = [run(1, { status: 'in_progress', conclusion: null })];
   assert.deepEqual((await ask('scrape')).body, { run: 5, joined: true });
 

@@ -6,7 +6,6 @@ Works for business and creator accounts only.
 import json
 import os
 import sys
-import time
 
 import httpx
 
@@ -17,7 +16,7 @@ POSTS = "username,name,media.limit(15){caption,permalink,timestamp}"
 
 
 class Refused(Exception):
-    """Meta turned the token down or asked us to slow down: no account is tried after this."""
+    """Meta turned the token down or asked us to slow down: no new account is tried after this."""
 
 
 def ask(client, path, **params):
@@ -37,7 +36,7 @@ def ask(client, path, **params):
     raise LookupError(f"HTTP {r.status_code}, code {code}")
 
 
-def collect(client, accounts, pause=time.sleep):
+def collect(client, accounts):
     """-> {"at", "accounts": [{"username", "name", "posts"}], "problems": {username: reason}, "stopped": reason or None}"""
     out = {"at": clean.now().isoformat(timespec="seconds"), "accounts": [], "problems": {}, "stopped": None}
     try:
@@ -45,15 +44,23 @@ def collect(client, accounts, pause=time.sleep):
         me = next((p["instagram_business_account"]["id"] for p in pages if p.get("instagram_business_account")), None)
         if not me:
             raise Refused("Instagram disconnected: no professional account is linked to the token's Page")
-        for name in accounts:
-            pause(1)
+
+        def one(name):
+            if out["stopped"]:
+                return None
             try:
-                found = ask(client, me, fields=f"business_discovery.username({name}){{{POSTS}}}")["business_discovery"]
+                return ask(client, me, fields=f"business_discovery.username({name}){{{POSTS}}}")["business_discovery"]
+            except Refused as e:
+                out["stopped"] = str(e)
             except (LookupError, httpx.TransportError) as e:
-                out["problems"][name] = str(e) if isinstance(e, LookupError) else type(e).__name__
-                continue
-            out["accounts"].append({"username": found["username"], "name": found.get("name"),
-                                    "posts": (found.get("media") or {}).get("data") or []})
+                return e
+
+        for name, found in zip(accounts, sources.spread(one, accounts)):
+            if isinstance(found, Exception):
+                out["problems"][name] = str(found) if isinstance(found, LookupError) else type(found).__name__
+            elif found:
+                out["accounts"].append({"username": found["username"], "name": found.get("name"),
+                                        "posts": (found.get("media") or {}).get("data") or []})
     except Refused as e:
         out["stopped"] = str(e)
     except (LookupError, httpx.TransportError) as e:

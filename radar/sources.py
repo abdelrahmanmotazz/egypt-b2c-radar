@@ -1078,7 +1078,7 @@ def instagram():
         fresh = False
     if not fresh:
         raise Blocked("Not connected: needs the team's API token")
-    if data["stopped"] and not data["accounts"]:
+    if data["stopped"]:  # also when stopped halfway: a blocked source keeps its earlier events, a half-read one would lose them
         raise Blocked(data["stopped"])
     events, drops, taken, held = [], [], set(), []
     for name, reason in data["problems"].items():

@@ -4,7 +4,6 @@
 const { createHash, timingSafeEqual } = require('node:crypto');
 
 const WORKFLOW = 'refresh.yml';
-const COOLDOWN = 30 * 60 * 1000;
 const TEXTS = { url: 500, title: 200, start: 40, end: 40, when_text: 200, place: 200, address: 300, organizer: 200, registration_url: 500, price_text: 100, description: 1500 };
 
 const hash = (s) => createHash('sha256').update(s).digest();
@@ -43,15 +42,8 @@ const start = async (env, inputs) => {
 
 async function scrape(env) {
   const { workflow_runs: runs } = await github(env, `workflows/${WORKFLOW}/runs?per_page=30`);
-  const reads = runs.filter((r) => r.display_title !== 'add');
-  const active = reads.find((r) => r.status !== 'completed' && r.display_title !== 'check');
+  const active = runs.find((r) => r.status !== 'completed' && !['add', 'check'].includes(r.display_title));
   if (active) return { run: active.id, joined: true };
-  const last = reads.find((r) => r.conclusion !== 'cancelled');
-  const wait = last ? Date.parse(last.created_at) + COOLDOWN - Date.now() : 0;
-  if (wait > 0) {
-    const minutes = Math.ceil(wait / 60000);
-    throw new Refusal(429, `The sources were read less than 30 minutes ago. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`);
-  }
   return start(env, { mode: 'scrape' });
 }
 

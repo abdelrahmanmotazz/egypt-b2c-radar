@@ -859,7 +859,7 @@ def test_posts_that_are_not_events_or_are_old_are_ignored():
 def instagram_run(answers):
     seen = []
     client = sources.httpx.Client(headers={"Authorization": "Bearer SECRET"}, transport=sources.httpx.MockTransport(lambda r: (seen.append(r), answers(r))[1]))
-    return instagram.collect(client, ["club", "private"], lambda s: None), seen
+    return instagram.collect(client, ["club", "private"]), seen
 
 
 def test_instagram_api_to_dataset(monkeypatch, tmp_path):
@@ -899,6 +899,24 @@ def test_expired_instagram_token_says_so_and_stops(monkeypatch, tmp_path):
         sources.instagram()
     (tmp_path / "i.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(sources.Blocked, match="token expired"):
+        sources.instagram()
+
+
+def test_instagram_stopped_halfway_keeps_earlier_events(monkeypatch, tmp_path):
+    asked = []
+    def answers(request):
+        if request.url.path == "/me/accounts":
+            return sources.httpx.Response(200, json={"data": [{"id": "2", "instagram_business_account": {"id": "77"}}]})
+        asked.append(1)
+        if len(asked) > 3:
+            return sources.httpx.Response(400, json={"error": {"code": 4}})
+        return sources.httpx.Response(200, json={"business_discovery": {**ACCOUNT, "media": {"data": []}}})
+    client = sources.httpx.Client(transport=sources.httpx.MockTransport(answers))
+    data = instagram.collect(client, [f"club{n}" for n in range(40)])
+    assert len(asked) <= 7 and len(data["accounts"]) == 3 and "slow down" in data["stopped"]  # the one refused, and at most three already under way
+    monkeypatch.setattr(sources, "POSTS", tmp_path / "i.json")
+    (tmp_path / "i.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(sources.Blocked, match="slow down"):
         sources.instagram()
 
 
