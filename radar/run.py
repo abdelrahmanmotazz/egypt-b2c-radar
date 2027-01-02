@@ -334,6 +334,9 @@ def main():
           f"{len(data['events'])} events, {len(data['horizon'])} on Horizon")
     for (source, reason), n in Counter((d[0], d[2]) for d in drops).most_common():
         print(f"  dropped {n:3}  {source}: {reason}")
+    for e in data["events"]:
+        if e["id"] in data["run"]["new_ids"]:
+            print(f"  new {e['score']:4} {e['start'][:10]} {e['city']}  {e['title']}  {e['event_url']}")
     summary(data)
     problems = audit(data)
     if problems or not data["events"]:

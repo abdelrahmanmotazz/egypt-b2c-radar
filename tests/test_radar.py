@@ -401,6 +401,12 @@ def test_temporary_server_error_is_retried():
     assert web.get("https://x.test/a")[1] == "fine"
 
 
+def test_a_waiting_page_is_a_refusal_not_an_empty_site():
+    web = server(lambda r: reply(text="") if r.url.path == "/robots.txt" else reply(202, "one moment"))
+    with pytest.raises(sources.Blocked):
+        web.get("https://x.test/a")
+
+
 @pytest.mark.parametrize("robots, page_code", [("User-agent: *\nDisallow: /", 200), ("", 403), ("", 405), ("", 429)])
 def test_a_site_that_says_no_is_not_asked_again(robots, page_code):
     seen = []

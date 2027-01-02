@@ -152,6 +152,8 @@ class Web:
             url = urljoin(url, r.headers["location"])
         if r.status_code in (401, 403, 405, 429):  # 405 is how Eventbrite turns servers away
             raise Blocked(f"HTTP {r.status_code} from {urlsplit(url).hostname}")
+        if r.status_code == 202:  # a "wait, are you a person" page, not the site: its events are not gone
+            raise Blocked(f"{urlsplit(url).hostname} answered with a waiting page")
         if r.status_code == 304:
             html = old["html"]
         else:
