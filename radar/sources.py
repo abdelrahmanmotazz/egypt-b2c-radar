@@ -1027,6 +1027,7 @@ REVIEW = "needs a person to read it"
 GATHERING = re.compile(r"(?<!\w)(event|summit|conference|forum|fair|expo|hackathon|workshop|webinar|festival|meetup|bootcamp|"
                        r"competition|orientation|ملتقي|مؤتمر|معرض|ورشه|هاكاثون|مهرجان|منتدي|ندوه|فعاليه|مسابقه)s?(?!\w)")
 DEADLINE = re.compile(r"(?<!\w)(deadline|apply (by|before)|register (by|before)|until|closes?|closing|اخر موعد|قبل|حتي)(?!\w)")
+GREETING = re.compile(r"(?<!\w)(welcom(e|ing)(?! to)|thank(s| you)|شكرا|نرحب)(?!\w)")
 
 
 def from_post(post, account):
@@ -1057,8 +1058,8 @@ def from_post(post, account):
         return None, f"{len(found)} dates" if found else "no readable date"
     if not city:
         return None, "no place in Egypt stated"
-    if len(lines[0]) > 120:
-        return None, "no clear title"
+    if len(lines[0]) > 120 or GREETING.search(clean.fold(lines[0])):
+        return None, "no clear title"  # "Welcome, Manara School" greets a guest; the event has another name
     (start, end), = found
     clock = clocks.pop() if len(clocks) == 1 else None
     return {

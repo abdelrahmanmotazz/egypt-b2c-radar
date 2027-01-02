@@ -878,6 +878,12 @@ def test_instagram_api_to_dataset(monkeypatch, tmp_path):
     assert [e["title"] for e in got["events"]] == ["Hackathon Cairo"] and [r["title"] for r in got["review"]] == ["Workshop in Cairo soon"]
 
 
+@pytest.mark.parametrize("title, held", [("From El Gouna to the conference floor: welcome, Manara School.", True), ("Welcome to Career Fair 2027", False)])
+def test_a_post_greeting_a_guest_is_held(title, held):
+    e, doubt = sources.from_post(post(f"{title}\nStudent conference, Cairo\n20 January"), ACCOUNT)
+    assert (e is None and doubt == "no clear title") if held else e["title"] == title
+
+
 def test_accounts_take_turns_in_the_review_list(monkeypatch, tmp_path):
     monkeypatch.setattr(sources, "POSTS", tmp_path / "i.json")
     accounts = [{"username": u, "name": u, "posts": [post(f"{u} workshop {n} soon") for n in range(2)]} for u in ("busy", "small")]
