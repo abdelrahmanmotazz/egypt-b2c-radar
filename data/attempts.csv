@@ -1,60 +1,60 @@
 ﻿source,time,url,how,outcome
-Eventbrite,2027-01-02T13:12:00+02:00,https://www.eventbrite.com/d/egypt/events/,as event-reader/1.0,HTTP 405
-Eventbrite,2027-01-02T13:12:01+02:00,https://www.eventbrite.com/d/egypt/student/,as event-reader/1.0,HTTP 405
-Meetup,2027-01-02T13:12:02+02:00,https://www.meetup.com/find/eg--cairo/technology/,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:03+02:00,https://www.meetup.com/find/eg--cairo/,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:05+02:00,https://www.meetup.com/find/eg--alexandria/,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:05+02:00,https://www.meetup.com/aws-sbg-at-the-egyptian-chinese-univ-nasr-city-campus/events/318032703,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:06+02:00,https://www.meetup.com/cairo-board-games/events/318025819,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:07+02:00,https://www.meetup.com/aws-sbg-at-the-egyptian-chinese-univ-nasr-city-campus/events/318032703/,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:08+02:00,https://www.meetup.com/cairo-board-games/events/318025819/,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:09+02:00,https://www.meetup.com/egyptazurecommunity/events/314739679,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:10+02:00,https://www.meetup.com/egyptazurecommunity/events/317052210,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:12+02:00,https://www.meetup.com/egyptazurecommunity/events/314739679/,as event-reader/1.0,OK
-Meetup,2027-01-02T13:12:12+02:00,https://www.meetup.com/egyptazurecommunity/events/317052210/,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:01+02:00,https://www.ticketsmarche.com/,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:02+02:00,https://www.ticketsmarche.com/category/14,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:02+02:00,https://www.ticketsmarche.com/category/17,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:03+02:00,https://www.ticketsmarche.com/category/43,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:04+02:00,https://www.ticketsmarche.com/category/6,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:05+02:00,https://www.ticketsmarche.com/category/19,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:06+02:00,https://www.ticketsmarche.com/category/24,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:07+02:00,https://www.ticketsmarche.com/event/El-Leila-El-Kebira_9903,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:08+02:00,https://www.ticketsmarche.com/event/9966,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:10+02:00,https://www.ticketsmarche.com/event/Box-El-3eela_8775,as event-reader/1.0,OK
-TicketsMarche,2027-01-02T13:12:11+02:00,https://www.ticketsmarche.com/event/mohamed-fawzy_9559,as event-reader/1.0,OK
-GDG,2027-01-02T13:12:00+02:00,https://gdg.community.dev/sitemap.xml,as event-reader/1.0,OK
-GDG,2027-01-02T13:12:03+02:00,https://gdg.community.dev/sitemap-events-2027-01.xml,as event-reader/1.0,OK
-GDG,2027-01-02T13:12:05+02:00,https://gdg.community.dev/sitemap-events-2027-05.xml,"as event-reader/1.0, unchanged",OK
-GDG,2027-01-02T13:12:07+02:00,https://gdg.community.dev/sitemap-events-2027-06.xml,"as event-reader/1.0, unchanged",OK
-GDG,2027-01-02T13:12:09+02:00,https://gdg.community.dev/sitemap-events-2027-07.xml,"as event-reader/1.0, unchanged",OK
-GDG,2027-01-02T13:12:11+02:00,https://gdg.community.dev/sitemap-events-2027-02.xml,"as event-reader/1.0, unchanged",OK
-GDG,2027-01-02T13:12:13+02:00,https://gdg.community.dev/sitemap-events-2027-03.xml,"as event-reader/1.0, unchanged",OK
-GDG,2027-01-02T13:12:15+02:00,https://gdg.community.dev/sitemap-events-2027-04.xml,"as event-reader/1.0, unchanged",OK
-Luma,2027-01-02T13:12:01+02:00,https://luma.com/startup-gate,as event-reader/1.0,OK
-Luma,2027-01-02T13:12:01+02:00,https://luma.com/spacexai-egypt,as event-reader/1.0,OK
-Luma,2027-01-02T13:12:02+02:00,https://luma.com/n8n-events,as event-reader/1.0,OK
-StayHappening,2027-01-02T13:12:01+02:00,https://stayhappening.com/cairo,as event-reader/1.0,OK
-StayHappening,2027-01-02T13:12:02+02:00,https://stayhappening.com/cairo--education,as event-reader/1.0,OK
-StayHappening,2027-01-02T13:12:02+02:00,https://stayhappening.com/cairo--conferences,as event-reader/1.0,OK
-StayHappening,2027-01-02T13:12:03+02:00,https://stayhappening.com/alexandria-eg,as event-reader/1.0,OK
-StayHappening,2027-01-02T13:12:04+02:00,https://stayhappening.com/e/devfest-alexandria-2026-E2IT079HJ9R,as event-reader/1.0,OK
-dev.events,2027-01-02T13:12:01+02:00,https://dev.events/AF/EG,as event-reader/1.0,OK
-Official: Techne Summit,2027-01-02T13:12:01+02:00,https://technesummit.com/,as event-reader/1.0,OK
-Official: Techne Summit,2027-01-02T13:12:03+02:00,https://technesummit.com/2027,as event-reader/1.0,OK
-Official: RiseUp Summit,2027-01-02T13:12:01+02:00,https://riseupsummit.com/,as event-reader/1.0,OK
-Official: Egypt Career Summit,2027-01-02T13:12:01+02:00,https://egyptcareersummit.com/,as event-reader/1.0,OK
-Official: EDU GATE,2027-01-02T13:12:01+02:00,https://edugate-eg.com/,as event-reader/1.0,OK
-Official: EDU GATE,2027-01-02T13:12:01+02:00,https://edugate-eg.com/events/94,as event-reader/1.0,OK
-Official: EDU GATE,2027-01-02T13:12:03+02:00,https://edugate-eg.com/events/120,as event-reader/1.0,OK
-Official: EDU GATE,2027-01-02T13:12:03+02:00,https://edugate-eg.com/events/122,as event-reader/1.0,OK
-Official: AUC Employment Fair,2027-01-02T13:12:02+02:00,https://careercenter.aucegypt.edu/employment-fair,as event-reader/1.0,OK
-Official: Ain Shams Career Expo,2027-01-02T13:12:05+02:00,https://careerexpo.asu.edu.eg/robots.txt,as event-reader/1.0,ConnectTimeout: timed out
-Official: Ain Shams Career Expo,2027-01-02T13:12:10+02:00,https://www.asu.edu.eg/robots.txt,as event-reader/1.0,ConnectTimeout: timed out
-Official: Egypt Energy Show Young Professionals,2027-01-02T13:12:01+02:00,https://www.egypes.com/features/young-professionals/,as event-reader/1.0,OK
-Official: PgDay Egypt,2027-01-02T13:12:01+02:00,https://2027.pgegypt.org/,as event-reader/1.0,OK
-Official: Cairo Dreamin,2027-01-02T13:12:01+02:00,https://www.cairodreamin.com/,as event-reader/1.0,OK
-Official: CWMUN Cairo,2027-01-02T13:12:01+02:00,https://c4c.education/cwmun-cairo,as event-reader/1.0,OK
-Official: IEEE Egypt,2027-01-02T13:12:06+02:00,https://ieee.org.eg/events/,as event-reader/1.0,OK
-Official: Enactus Egypt,2027-01-02T13:12:01+02:00,https://enactusegypt.org/,"as event-reader/1.0, unchanged",OK
-Organizer contacts,2027-01-02T13:12:15+02:00,https://www.instagram.com/misrinternationaluniversity/,robots.txt,"not allowed, not opened"
+Eventbrite,2027-01-02T13:27:02+02:00,https://www.eventbrite.com/d/egypt/events/,as event-reader/1.0,HTTP 405
+Eventbrite,2027-01-02T13:27:03+02:00,https://www.eventbrite.com/d/egypt/student/,as event-reader/1.0,HTTP 405
+Meetup,2027-01-02T13:27:05+02:00,https://www.meetup.com/find/eg--cairo/,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:05+02:00,https://www.meetup.com/find/eg--cairo/technology/,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:06+02:00,https://www.meetup.com/find/eg--alexandria/,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:07+02:00,https://www.meetup.com/aws-sbg-at-the-egyptian-chinese-univ-nasr-city-campus/events/318032703,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:08+02:00,https://www.meetup.com/cairo-board-games/events/318025819,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:09+02:00,https://www.meetup.com/aws-sbg-at-the-egyptian-chinese-univ-nasr-city-campus/events/318032703/,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:10+02:00,https://www.meetup.com/cairo-board-games/events/318025819/,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:11+02:00,https://www.meetup.com/egyptazurecommunity/events/317052210,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:12+02:00,https://www.meetup.com/egyptazurecommunity/events/314739679,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:13+02:00,https://www.meetup.com/egyptazurecommunity/events/317052210/,as event-reader/1.0,OK
+Meetup,2027-01-02T13:27:15+02:00,https://www.meetup.com/egyptazurecommunity/events/314739679/,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:02+02:00,https://www.ticketsmarche.com/,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:03+02:00,https://www.ticketsmarche.com/category/14,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:04+02:00,https://www.ticketsmarche.com/category/17,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:05+02:00,https://www.ticketsmarche.com/category/43,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:06+02:00,https://www.ticketsmarche.com/category/6,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:07+02:00,https://www.ticketsmarche.com/category/19,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:08+02:00,https://www.ticketsmarche.com/category/24,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:09+02:00,https://www.ticketsmarche.com/event/El-Leila-El-Kebira_9903,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:10+02:00,https://www.ticketsmarche.com/event/9966,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:11+02:00,https://www.ticketsmarche.com/event/Box-El-3eela_8775,as event-reader/1.0,OK
+TicketsMarche,2027-01-02T13:27:13+02:00,https://www.ticketsmarche.com/event/mohamed-fawzy_9559,as event-reader/1.0,OK
+GDG,2027-01-02T13:27:02+02:00,https://gdg.community.dev/sitemap.xml,"as event-reader/1.0, unchanged",OK
+GDG,2027-01-02T13:27:05+02:00,https://gdg.community.dev/sitemap-events-2027-01.xml,as event-reader/1.0,OK
+GDG,2027-01-02T13:27:07+02:00,https://gdg.community.dev/sitemap-events-2027-05.xml,"as event-reader/1.0, unchanged",OK
+GDG,2027-01-02T13:27:09+02:00,https://gdg.community.dev/sitemap-events-2027-06.xml,"as event-reader/1.0, unchanged",OK
+GDG,2027-01-02T13:27:11+02:00,https://gdg.community.dev/sitemap-events-2027-07.xml,"as event-reader/1.0, unchanged",OK
+GDG,2027-01-02T13:27:13+02:00,https://gdg.community.dev/sitemap-events-2027-02.xml,"as event-reader/1.0, unchanged",OK
+GDG,2027-01-02T13:27:15+02:00,https://gdg.community.dev/sitemap-events-2027-03.xml,"as event-reader/1.0, unchanged",OK
+GDG,2027-01-02T13:27:17+02:00,https://gdg.community.dev/sitemap-events-2027-04.xml,"as event-reader/1.0, unchanged",OK
+Luma,2027-01-02T13:27:02+02:00,https://luma.com/startup-gate,as event-reader/1.0,OK
+Luma,2027-01-02T13:27:03+02:00,https://luma.com/spacexai-egypt,as event-reader/1.0,OK
+Luma,2027-01-02T13:27:05+02:00,https://luma.com/n8n-events,as event-reader/1.0,OK
+StayHappening,2027-01-02T13:27:03+02:00,https://stayhappening.com/cairo,as event-reader/1.0,OK
+StayHappening,2027-01-02T13:27:04+02:00,https://stayhappening.com/cairo--education,as event-reader/1.0,OK
+StayHappening,2027-01-02T13:27:04+02:00,https://stayhappening.com/cairo--conferences,as event-reader/1.0,OK
+StayHappening,2027-01-02T13:27:05+02:00,https://stayhappening.com/alexandria-eg,as event-reader/1.0,OK
+dev.events,2027-01-02T13:27:02+02:00,https://dev.events/AF/EG,as event-reader/1.0,OK
+Official: Techne Summit,2027-01-02T13:27:03+02:00,https://technesummit.com/,as event-reader/1.0,OK
+Official: Techne Summit,2027-01-02T13:27:04+02:00,https://technesummit.com/2027,as event-reader/1.0,OK
+Official: RiseUp Summit,2027-01-02T13:27:04+02:00,https://riseupsummit.com/,as event-reader/1.0,OK
+Official: Egypt Career Summit,2027-01-02T13:27:03+02:00,https://egyptcareersummit.com/,as event-reader/1.0,OK
+Official: EDU GATE,2027-01-02T13:27:03+02:00,https://edugate-eg.com/,as event-reader/1.0,OK
+Official: EDU GATE,2027-01-02T13:27:03+02:00,https://edugate-eg.com/events/94,as event-reader/1.0,OK
+Official: EDU GATE,2027-01-02T13:27:04+02:00,https://edugate-eg.com/events/120,as event-reader/1.0,OK
+Official: EDU GATE,2027-01-02T13:27:05+02:00,https://edugate-eg.com/events/122,as event-reader/1.0,OK
+Official: AUC Employment Fair,2027-01-02T13:27:04+02:00,https://careercenter.aucegypt.edu/employment-fair,as event-reader/1.0,OK
+Official: Ain Shams Career Expo,2027-01-02T13:27:07+02:00,https://careerexpo.asu.edu.eg/robots.txt,as event-reader/1.0,ConnectTimeout: timed out
+Official: Ain Shams Career Expo,2027-01-02T13:27:12+02:00,https://www.asu.edu.eg/robots.txt,as event-reader/1.0,ConnectTimeout: timed out
+Official: Egypt Energy Show Young Professionals,2027-01-02T13:27:03+02:00,https://www.egypes.com/features/young-professionals/,as event-reader/1.0,OK
+Official: PgDay Egypt,2027-01-02T13:27:03+02:00,https://2027.pgegypt.org/,as event-reader/1.0,OK
+Official: Cairo Dreamin,2027-01-02T13:27:03+02:00,https://www.cairodreamin.com/,as event-reader/1.0,OK
+Official: Cairo Dreamin,2027-01-02T13:27:03+02:00,https://www.cairodreamin.com/sitemap.xml,as event-reader/1.0,OK
+Official: Cairo Dreamin,2027-01-02T13:27:04+02:00,https://www.cairodreamin.com/feed/,as event-reader/1.0,OK
+Official: CWMUN Cairo,2027-01-02T13:27:03+02:00,https://c4c.education/cwmun-cairo,as event-reader/1.0,OK
+Official: IEEE Egypt,2027-01-02T13:27:06+02:00,https://ieee.org.eg/events/,as event-reader/1.0,OK
+Official: Enactus Egypt,2027-01-02T13:27:03+02:00,https://enactusegypt.org/,"as event-reader/1.0, unchanged",OK
