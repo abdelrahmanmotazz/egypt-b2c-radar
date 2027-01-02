@@ -238,6 +238,26 @@ def test_official_page_without_structured_data():
     assert clean.city_of(e["address"]) == "Cairo"
 
 
+def test_official_list_takes_only_named_events_with_a_stated_day():
+    """ITIDA lists its webinars and its job fairs on one page. Dates on both pages are written the way it writes them."""
+    box = '<div><h4><a href="../Pages/{0}.aspx">{1}</a></h4><h5>Start Date : {2}</h5><h5>End Date : {2}</h5></div>'
+    url, at = "https://itida.gov.eg/Events/Pages/default.aspx", "https://itida.gov.eg/Events/Pages/"
+    fair = "<p>Start Date</p><p>: 15/2/2027 09:00 AM</p><p>End Date</p><p>: 15/2/2027 04:00 PM</p><p>Location</p><p>: {}</p><p>Category</p><p>: Employment fair</p>"
+    pages = {url: box.format("23", "23rd ITIDA Employment Fair", "15 Feb 2027") + box.format("24", "24th ITIDA Employment Fair", "20 Mar 2027")
+             + box.format("22", "22nd ITIDA Employment Fair", "30 Sep 2026") + box.format("w", "Webinar Design", "20 Feb 2027"),
+             at + "23.aspx": fair.format("Silicon Waha, Borg El Arab, Alexandria"), at + "24.aspx": "<p>Soon</p>"}
+    entry = {"name": "ITIDA Employment Fair", "url": url, "only": "Employment Fair", "organizer": "ITIDA"}
+    events, drops = sources.official(FakeWeb(pages), entry)
+    assert [(e["title"], e["start"], e["end"], e["is_online"]) for e in events] == [("23rd ITIDA Employment Fair", "2027-02-15T09:00:00", "2027-02-15T16:00:00", False)]
+    assert [d[2] for d in drops] == ["no start date on its page"]
+    row = score.score(clean.row(events[0]))
+    assert (row["category"], row["city"], row["start"][:16], row["has_time"]) == ("Career fair", "Alexandria", "2027-02-15T09:00", True)
+    pages[at + "23.aspx"] = fair.format("Online")
+    assert sources.official(FakeWeb(pages), entry)[0][0]["is_online"]
+    with pytest.raises(RuntimeError):
+        sources.official(FakeWeb({url: "<p>moved</p>"}), entry)
+
+
 def test_yearly_totals_are_not_event_attendance():
     assert clean.footfall("More than 425,000 visitors attend our events annually") is None
     assert clean.footfall("68,000+ | attendees") == 68000
@@ -664,6 +684,28 @@ def test_digest_only_for_new_events_from_8_5():
     assert digest.compose({**data, "run": {"new_ids": []}}, "") is None
     event["score"] = 8.4
     assert digest.compose(data, "") is None
+
+
+def test_weekly_digest_lists_the_last_days_to_pitch():
+    data = dataset()
+    event = data["events"][0]
+    data["run"] = {"new_ids": []}
+    data["generated_at"] = "2027-01-03T06:20:00+02:00"  # a Sunday
+    event.update(score=8.2, is_online=False, start="2027-01-20T10:00:00+02:00", city="Cairo")
+    event["organizer"] = {"name": "CWMUN", "contacts": [{"type": "instagram", "value": "https://www.instagram.com/x/"}, {"type": "email", "value": "a@x.test"}]}
+    data["events"] = [event]
+    assert digest.compose(data, "https://s.test/") is None
+    mail = digest.compose(data, "https://s.test/", weekly=True)
+    assert mail["Subject"] == "Egypt B2C RADAR: 1 pitch due this week"
+    body = mail.get_content()
+    assert "By Wednesday 6 January" in body and "Write to: a@x.test" in body and f"https://s.test/?e={event['id']}" in body
+    event["organizer"]["contacts"] = []
+    assert "No contact yet" in digest.compose(data, "", weekly=True).get_content()
+    for change in ({"score": 5.9}, {"is_online": True}, {"start": "2027-01-16T10:00:00+02:00"}, {"start": "2027-01-25T10:00:00+02:00"}):
+        assert digest.compose({**data, "events": [{**event, **change}]}, "", weekly=True) is None
+    assert digest.is_sunday_morning(data)
+    for other in ("2027-01-03T18:20:00+02:00", "2027-01-04T06:20:00+02:00"):
+        assert not digest.is_sunday_morning({"generated_at": other})
 
 
 def test_digest_hides_recipients_and_never_prints_addresses(capsys):

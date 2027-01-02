@@ -823,6 +823,8 @@ def official_page(web, entry, url):
     """Read one official page. Dates come from the page on every run, never from the watchlist."""
     final, html = web.get(url)
     page = soup_of(html)
+    if entry.get("only"):
+        return official_list(web, entry, page, final)
     drops, events, source = [], [], "Official: " + entry["name"]
     text, contacts = page_text(page), page_contacts(page, final)
     crowd = clean.footfall(text)
@@ -845,6 +847,41 @@ def official_page(web, entry, url):
     for e in events:
         e.update(contacts=contacts, footfall=crowd and {"number": crowd, "source": final},
                  flagship=entry.get("flagship", False))
+    return events, drops
+
+
+def official_list(web, entry, page, url):
+    """An organization's own event list (ITIDA). Only titles with entry["only"] count, and each event's page has to state its Start Date."""
+    source, drops, events = "Official: " + entry["name"], [], []
+    titles = page.select("h4 a[href]")
+    if not titles:
+        raise RuntimeError("the event list was not found; layout may have changed")
+    for a in titles:
+        title, listed = a.get_text(" ", strip=True), clean.find_dates(a.find_parent("div").get_text(" "))
+        if entry["only"].lower() not in title.lower() or not listed or listed[-1]["days"][-1] < clean.now().date().isoformat():
+            continue
+        link = urljoin(url, a["href"])
+        try:
+            link, html = web.get(link)
+        except (httpx.HTTPError, Blocked) as e:
+            drops.append((source, title, why(e), link))
+            continue
+        text = re.sub(r"[\s|]+", " ", page_text(soup_of(html)))
+
+        def moment(label):
+            m = re.search(label + r" ?: ?(\d{1,2})/(\d{1,2})/(20\d\d) (\d{1,2}:\d\d [AP]M)", text)
+            return m and datetime.strptime(" ".join(m.groups()), "%d %m %Y %I:%M %p").isoformat()
+
+        place = re.search(r"Location ?: ?(.{2,120}?) Category ?:", text)
+        if not moment("Start Date"):
+            drops.append((source, title, "no start date on its page", link))
+            continue
+        events.append({
+            "source": source, "url": link, "title": title, "description": None, "start": moment("Start Date"), "end": moment("End Date"), "when_text": None,
+            "venue": place and place[1], "country": "Egypt", "address": [place and place[1]], "is_online": bool(place and re.search(r"(?i)online|virtual", place[1])),
+            "canceled": False, "organizer": entry.get("organizer"), "organizer_url": None, "registration_url": None, "price_text": None, "is_free": None,
+            "contacts": page_contacts(page, url), "footfall": None, "flagship": entry.get("flagship", False),
+        })
     return events, drops
 
 

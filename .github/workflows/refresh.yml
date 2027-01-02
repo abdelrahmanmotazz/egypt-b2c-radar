@@ -100,10 +100,11 @@ jobs:
         with:
           ref: ${{ needs.refresh.outputs.sha }}
           persist-credentials: false
-      - name: Email new events
+      - name: Email new events, and on Sunday the pitch deadlines
         env:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           DIGEST_TO: ${{ secrets.DIGEST_TO }}
           SITE_URL: https://egypt-b2c-radar.vercel.app/
+          SCHEDULED: ${{ github.event_name == 'schedule' }} # the weekly deadline list goes out once, not after every press of Scrape
         run: python -m radar.digest

@@ -15,5 +15,7 @@
   {"name": "Cairo Dreamin", "url": "https://www.cairodreamin.com/"},
   {"name": "CWMUN Cairo", "url": "https://c4c.education/cwmun-cairo"},
   {"name": "IEEE Egypt", "url": "https://ieee.org.eg/events/"},
-  {"name": "Enactus Egypt", "url": "https://enactusegypt.org/"}
+  {"name": "Enactus Egypt", "url": "https://enactusegypt.org/"},
+  {"name": "ITIDA Employment Fair", "url": "https://itida.gov.eg/English/MediaCenter/Events/Pages/default.aspx", "only": "Employment Fair",
+   "organizer": "Information Technology Industry Development Agency (ITIDA)"}
 ]

@@ -81,10 +81,10 @@ function toast(text, ms = 2600) {
   toast.timer = setTimeout(() => t.classList.remove('on'), ms);
 }
 
-async function copy(text, button) {
+async function copy(text, button, said = 'Copied') {
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copied');
+    toast(said, said === 'Copied' ? undefined : 5000);
     if (button.dataset.label) return;
     button.dataset.label = button.textContent;
     button.replaceChildren(icon('check'), 'Copied');
@@ -376,10 +376,10 @@ function showReady(here) {
   put($('#ready'), [
     h('button.cap', { type: 'button', 'data-f': 'ready', title: 'Scores 6.0 or more, in person, with an email, WhatsApp, Facebook or Instagram', onclick: () => set(state.only === id ? { only: '' } : { ...NO_FILTER, only: id }) },
       h('h2', null, busy ? 'Ready to pitch this week' : 'Next to pitch'), h('b', null, String(all.length)), icon('next')),
-    all.length ? h('ol', null, all.slice(0, 4).map((e) => h('li', null,
+    all.length ? h('ol', null, all.slice(0, 6).map((e) => h('li', null,
       h('b.num.' + e.tier, null, h('span.sr', null, 'Score '), e.score.toFixed(1)),
       named('button.name', e, { type: 'button', 'data-f': 'ready-' + e.key, title: e.title, onclick: () => openEvent(e) }),
-      byChip(e),
+      h('p.line', null, byChip(e), h('span.meta', null, typeMark(e), h('span', null, e.city || NO_CITY))),
       h('button.pitch-it', { type: 'button', 'aria-label': `Write a pitch for ${e.title}`, title: 'Write a pitch', onclick: () => openDock(e) }, icon('pen'))))) : h('p.meta', null, `Nothing in ${placeName()} scores 6.0 or more with a contact and two weeks to go.`)]);
 }
 
@@ -627,13 +627,21 @@ const withStage = () => (staging ||= import('./scene.js')
 
 /* ---------- one event, in three sizes ---------- */
 
+// A shape for each type of event, so a list can be scanned without reading. The name is there for a screen reader and on hover.
+const TYPE_ICONS = { Flagship: 'flag', 'Career fair': 'fair', 'University conference': 'campus', 'Hackathon or youth summit': 'idea', 'Student activity': 'people', 'Education or career summit': 'campus', 'Language and culture': 'talk', 'Music and festival': 'music', 'Student-run medical': 'health', 'Medical or B2B': 'health', 'Tour, kids or private': 'tour' };
+const typeMark = (e) => h('span.type', { title: e.category }, icon('t-' + (TYPE_ICONS[e.category] || 'ticket')), h('span.sr', null, e.category));
+
+// Why an event is worth a pitch, in words. The sum behind the score is in its tooltip and low in the drawer.
+const PLAIN = [[/attendance stated/, (e) => `${e.footfall ? e.footfall.number.toLocaleString('en') : 'Many'} visitors stated`], [/university organizer/, () => 'run at a university'], [/students named/, () => 'students invited'], [/free entry/, () => 'free entry'], [/online only/, () => 'online only, no booth']];
+const plainWhy = (e) => [e.category, ...PLAIN.filter(([test]) => e.score_reasons.some((r) => test.test(r))).map(([, say]) => say(e))].join(' · ');
+
 const clashMark = (e) => clashes.has(e) && h('span.clash', { title: clashSays(e) }, icon('clash'), clashName(e));
 
 function place(e) {
   return [e.venue, e.city && !(e.venue || '').includes(e.city) && e.city].filter(Boolean).join(', ') || NO_CITY;
 }
 // The city and the source always show. A long venue is what gets cut.
-const whereLine = (e, ...more) => h('p.meta.where', null, h('span', null, cityDot(e.zone), h('bdi', null, e.city || NO_CITY)), e.venue && e.venue !== e.city && h('span.venue', null, h('bdi', { lang: langOf(e.venue) }, e.venue)), more.filter(Boolean).map((x) => h('span', null, x)),
+const whereLine = (e, ...more) => h('p.meta.where', null, typeMark(e), h('span', null, cityDot(e.zone), h('bdi', null, e.city || NO_CITY)), e.venue && e.venue !== e.city && h('span.venue', null, h('bdi', { lang: langOf(e.venue) }, e.venue)), more.filter(Boolean).map((x) => h('span', null, x)),
   h('span.src', { title: `Found on ${e.sources.map((s) => s.name).join(', ')}` }, h('bdi', null, shortSource(e.sources[0])), e.sources.length > 1 && ` +${e.sources.length - 1}`));
 
 function dateBlock(e) {
@@ -684,7 +692,7 @@ function copyLink(e) {
 
 // The strongest flagship is the one large card. It carries its own deadline, reasons and buttons, so nothing has to be opened to act on it.
 const art = (e) => h('div.art.' + e.tier, null, scape(e.city, Math.max(e.from - today, 0), LEAD));
-const lead = (e, title, where) => [art(e), dateBlock(e), h('div.body', null, title, where, h('p.why', null, e.score_reasons.join(' · '))), scoreBadge(e),
+const lead = (e, title, where) => [art(e), dateBlock(e), h('div.body', null, title, where, h('p.why', null, plainWhy(e))), scoreBadge(e),
   h('p.until', null, inTimeToPitch(e) ? [h('b', null, `Pitch by ${longDay(pitchBy(e))}`), h('span', null, timeLeft(e))] : h('b', null, until(e))), inTimeToPitch(e) && runway(e, 282),
   h('div.acts', null, h('button.btn.main', { type: 'button', 'aria-label': `Write a pitch for ${e.title}`, onclick: () => openDock(e) }, icon('pen'), hasDraft(e) ? 'Continue the pitch' : 'Write a pitch'), clashes.has(e) && h('span.hit', { title: clashSays(e) }, icon('clash'), clashName(e)), quick(e))];
 
@@ -748,7 +756,7 @@ function render() {
   showTiles();
   $('#clear').hidden = $('#sheet-clear').disabled = !active.length;
   const inSheet = active.filter((k) => !['q', 'city', 'zone', 'ids'].includes(k)).length;
-  $('#more-filters span').textContent = inSheet ? `Filters (${inSheet})` : 'Filters';
+  $('#more-filters b').textContent = inSheet || '';
   for (const b of document.querySelectorAll('#nav button')) b.setAttribute('aria-current', b.dataset.view === state.view || (b.dataset.view === 'more' && !TABS.includes(state.view)) ? 'page' : 'false');
 
   const view = $('#view');
@@ -810,21 +818,33 @@ function drawCards(list) {
   const due = (e) => (!inTimeToPitch(e) ? 'Under 14 days away, or online' : pitchBy(e) <= today + 6 ? 'Pitch this week' : `Pitch by ${monthName(isoDay(pitchBy(e)))}`);
   const heading = { score: (e) => ({ flag: 'Flagships', high: 'High priority', medium: 'Medium priority', low: 'Low priority' }[e.tier]),
     due, date: (e) => monthName(e.start), city: (e) => e.city || NO_CITY, title: () => 'A to Z' }[state.sort];
-  const nodes = [];
-  let title, grid;
-  for (const e of list) {
-    const t = heading(e);
-    if (t !== title) {
-      title = t;
-      const group = list.filter((x) => heading(x) === t);
-      // Advice shared by the whole group is said once, here. Each drawer still has its own.
-      const advice = group.length > 1 && group.every((x) => x.action === group[0].action) && group[0].action;
-      grid = h('div.run.r-' + (state.sort === 'score' ? e.tier : 'even'));
-      nodes.push(h('div.group', null, h('h2', null, t, h('span', null, String(group.length))), advice && h('p', null, advice)), grid);
-    }
-    grid.append(state.sort === 'score' ? entry(e, e.is_flagship && !grid.children.length ? 'lead' : undefined) : entry(e, 'row'));
-  }
-  return nodes;
+  const byScore = state.sort === 'score', talks = list.filter(isTalk), groups = new Map();
+  // Two dozen TEDx events say the same thing over and over, so they share one block. A search, or a list of nothing else, shows them as they are.
+  const apart = byScore && !state.q && !state.ids && talks.length > 4 && talks.length < list.length;
+  for (const e of list) { const t = apart && isTalk(e) ? SEASON : heading(e); groups.set(t, [...(groups.get(t) || []), e]); }
+  return [...groups].flatMap(([t, group]) => {
+    const season = t === SEASON, tier = group[0].tier;
+    // On a phone the events under 6.0 were two thirds of the page, so they wait behind their heading.
+    const folds = season || (byScore && narrow.matches && tier === 'low' && groups.size > 1 && group.length > 6), open = !folds || unfolded.has(t);
+    const shown = open ? group : group.slice(0, !season ? 0 : innerWidth > 1630 ? 4 : 3);
+    // Advice shared by the whole group is said once, here. Each drawer still has its own.
+    const advice = season ? `${range(Math.min(...group.map((e) => e.from)), Math.max(...group.map((e) => e.to)))}. ${group.filter((e) => e.score >= 8.5).length} at universities score 8.5 or more. Each mark is one event.`
+      : group.length > 1 && group.every((x) => x.action === group[0].action) && group[0].action;
+    const fold = () => { if (!unfolded.delete(t)) unfolded.add(t); render(); };
+    return [h('div.group' + (season ? '.talks' : ''), null, h('h2', null, t, h('span', null, String(group.length))), advice && h('p', null, advice),
+      folds && h('button.btn', { type: 'button', 'data-f': 'fold-' + t, 'aria-expanded': open, onclick: fold }, open ? 'Show fewer' : season ? `Show all ${group.length}` : 'Show')),
+    season && seasonLine(group), h('div.run.r-' + (byScore ? tier : 'even'), { hidden: !shown.length }, shown.map((e, i) => (byScore ? entry(e, e.is_flagship && !i ? 'lead' : undefined) : entry(e, 'row'))))];
+  }).filter(Boolean);
+}
+
+const SEASON = 'TEDx season', unfolded = new Set();
+const isTalk = (e) => /^TEDx/i.test(e.title);
+// The months ahead as one line, a mark for each event where it falls.
+function seasonLine(group) {
+  const from = Math.min(today, ...group.map((e) => e.from)), to = Math.max(...group.map((e) => e.to)) + 4, at = (day) => ((day - from) / (to - from)).toFixed(4), months = [];
+  for (let p = parts(from), day = from; day < to; p = parts(day)) { months.push([day, MONTHS[p.m]]); day = Date.UTC(p.y, p.m + 1, 1) / 864e5; }
+  // A month with no room left before the next one goes without its name.
+  return h('div.season', { 'aria-hidden': 'true' }, months.map(([day, name], i) => h('span', { '--at': at(day) }, (months[i + 1]?.[0] ?? to) - day > 12 && name)), group.map((e) => h('i.' + e.tier, { '--at': at(e.from), title: `${shortDay(e.from)}: ${e.title}` })));
 }
 
 /* ---------- map: a pin is as large as the best score there. A round one counts a city's events, a square one is a single event. ---------- */
@@ -1027,6 +1047,7 @@ const narrow = matchMedia('(max-width: 767.98px)');
 const usualSpan = () => (narrow.matches ? 'week' : 'month');
 const setSpan = (id) => set({ cal: id === usualSpan() ? '' : id });
 narrow.addEventListener('change', () => radar && state.view === 'calendar' && render());
+let calLow = false; // events under 6.0 are two thirds of the list, so the calendar starts without them
 const SPANS = { day: ['Day', 'D'], week: ['Week', 'W'], month: ['Month', 'M'] };
 
 const slot = (e, day, note) => h('button.slot.' + e.tier, { type: 'button', 'data-f': `cal-${e.key}-${day}`, 'data-open': e.key, dir: 'auto', lang: langOf(e.title), title: clashSays(e) || null, onclick: () => openEvent(e) }, h('span.t', null, e.title), (note || clashes.has(e)) && h('small', { dir: 'ltr', lang: 'en' }, clashes.has(e) && h('span.clash', null, icon('clash'), 'Clash'), note));
@@ -1036,6 +1057,9 @@ const cairoHour = () => { const [hr, min] = new Intl.DateTimeFormat('en-GB', { t
 
 function drawCalendar(list) {
   const span = SPANS[state.cal] ? state.cal : usualSpan();
+  const strong = list.filter((e) => e.score >= 6), low = strong.length ? list.length - strong.length : 0;
+  if (low && !calLow) list = strong;
+  const none = low && !calLow ? 'Nothing here scores 6.0 or more. Switch on “Under 6.0” to see the rest.' : 'Nothing listed in this selection.';
   const on = (day) => list.filter((e) => onDay(e, day)).sort(ORDER.score);
   const min = Math.min(today, ...list.map((e) => e.from)), max = Math.max(...list.map((e) => e.to));
   const monthOf = (day) => { const p = parts(day); return [Date.UTC(p.y, p.m, 1) / 864e5, new Date(Date.UTC(p.y, p.m + 1, 0)).getUTCDate()]; };
@@ -1058,14 +1082,15 @@ function drawCalendar(list) {
   const body = { month: calMonth, week: calWeek, day: calHours }[span];
   return [
     h('div.cal-head', null, h('h2', { 'aria-live': 'polite' }, title),
+      low > 0 && h('label.check', null, h('input', { type: 'checkbox', 'data-f': 'cal-low', checked: calLow, onchange: (ev) => { calLow = ev.target.checked; render(); } }), h('span', null, `Under 6.0 (${low})`)),
       h('button.btn', { type: 'button', 'data-f': 'today', disabled: today >= from && today <= to, onclick: () => go(today) }, 'Today'),
       h('button.btn', { type: 'button', 'data-f': 'prev', 'aria-label': `Previous ${span}`, disabled: from <= min, onclick: step(-1) }, icon('prev')),
       h('button.btn', { type: 'button', 'data-f': 'next', 'aria-label': `Next ${span}`, disabled: to >= max, onclick: step(1) }, icon('next')),
       h('fieldset.seg', null, h('legend.sr', null, 'Calendar span'), Object.entries(SPANS).map(([id, [label, key]]) => h('label', null, h('input', { type: 'radio', name: 'span', value: id, 'data-f': 'span-' + id, checked: id === span, onchange: () => setSpan(id) }), h('span', null, label, h('kbd', { 'aria-hidden': 'true' }, key)))))),
-    body({ on, first, length, week, go })];
+    body({ on, first, length, week, go, none })];
 }
 
-function calMonth({ on, first, length, go }) {
+function calMonth({ on, first, length, go, none }) {
   const agenda = on(calDay);
   return h('div.cal.with-list', null,
     h('div.grid', null, DAYS.map((d) => h('span.dow', { 'aria-hidden': 'true' }, d)),
@@ -1077,7 +1102,7 @@ function calMonth({ on, first, length, go }) {
           ev.slice(0, room).map((e) => slot(e, day, e.to > e.from && dayNote(e, day))),
           ev.length > room && h('button.slot.more', { type: 'button', onclick: () => { calDay = day; set({ cal: 'day' }); } }, `${ev.length - room} more`));
       })),
-    !narrow.matches && h('section.agenda', { 'aria-live': 'polite' }, h('h3', null, longDay(calDay)), agenda.length ? agenda.map((e) => entry(e, e.tier === 'low' ? 'slim' : 'row', true)) : h('p.meta', null, 'Free day. Nothing listed in this selection.')));
+    !narrow.matches && h('section.agenda', { 'aria-live': 'polite' }, h('h3', null, longDay(calDay)), agenda.length ? agenda.map((e) => entry(e, e.tier === 'low' ? 'slim' : 'row', true)) : h('p.meta', null, none)));
 }
 
 function calWeek({ on, week }) {
@@ -1092,9 +1117,9 @@ function calWeek({ on, week }) {
   }));
 }
 
-function calHours({ on }) {
+function calHours({ on, none }) {
   const ev = on(calDay), timed = ev.filter((e) => e.has_time && e.from === calDay).sort(byHour), rest = ev.filter((e) => !timed.includes(e));
-  if (!ev.length) return h('div.empty', null, h('h2', null, 'Free day'), h('p', null, 'Nothing listed in this selection. Use the arrows to move on.'));
+  if (!ev.length) return h('div.empty', null, h('h2', null, 'Free day'), h('p', null, none));
   const at = (iso) => +iso.slice(11, 13) + iso.slice(14, 16) / 60;
   const ends = (e) => (e.end && clock(e.end) && e.to === e.from && at(e.end) > at(e.start) ? at(e.end) : null);
   const lanes = [];
@@ -1172,7 +1197,8 @@ function drawLeads(list) {
 }
 
 // A spreadsheet runs text that starts like a formula. A leading quote stops that, as in the file the run writes.
-const csvCell = (v) => { const text = String(v ?? ''), safe = /^\s*[=+\-@]/.test(text) ? "'" + text : text; return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
+const noFormula = (text) => (/^\s*[=+\-@]/.test(text) ? "'" + text : text);
+const csvCell = (v) => { const safe = noFormula(String(v ?? '')); return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
 const csvFile = (name, lines) => download(name, 'text/csv;charset=utf-8', '\ufeff' + lines.map((l) => l.map(csvCell).join(',')).join('\r\n') + '\r\n');
 
 function exportLeads(rows) {
@@ -1283,12 +1309,12 @@ function drawEvent(d, e) {
   const move = (by, label, id) => h('button.btn', { type: 'button', 'aria-label': label, title: `${label} (${by > 0 ? 'J' : 'K'})`, disabled: at < 0 || !shownNow[at + by], onclick: () => walk(by) }, icon(id));
   const say = (text) => h('bdi', { lang: langOf(text) }, text);
   put(d, [
-    h('header', null, h('p', null, scoreBadge(e), h('span', null, `${e.category}${counted ? '' : ', on Horizon'}`)), at >= 0 && [move(-1, 'Previous event', 'prev'), move(1, 'Next event', 'next')],
+    h('header', null, h('p', null, scoreBadge(e), typeMark(e), h('span', null, `${e.category}${counted ? '' : ', on Horizon'}`)), at >= 0 && [move(-1, 'Previous event', 'prev'), move(1, 'Next event', 'next')],
       h('button.btn', { type: 'button', 'aria-label': 'Copy link', title: 'Copy link', onclick: () => copyLink(e) }, icon('link')), closeButton(d)),
     e.from !== null && art(e),
     named('h2', e, { id: 'drawer-title', tabindex: '-1', autofocus: true }),
     h('p.when', null, h('b', null, e.from === null ? say(e.when_text || 'Date not announced') : `${e.from === e.to ? longDay(e.from) : range(e.from, e.to)} ${parts(e.from).y}`), e.from !== null && `, ${hours(e) || 'time not stated'}`, h('br'), cityDot(e.zone), say(place(e))),
-    h('p.why.' + e.tier, null, h('b', null, `Why ${e.score.toFixed(1)}: `), e.score_reasons.join(' · ')),
+    h('p.why.' + e.tier, null, h('b', null, `Why ${e.score.toFixed(1)}: `), plainWhy(e)),
     essentials(e),
     h('div.acts.pin-low', null,
       h('button.btn.main', { type: 'button', 'data-f': 'pitch', onclick: () => openDock(e) }, icon('pen'), hasDraft(e) ? 'Open your draft' : 'Write a pitch'),
@@ -1308,6 +1334,7 @@ function drawEvent(d, e) {
       fact('Price', say(e.price_text || 'Not stated')),
       fact('Attendance', e.footfall ? [`${e.footfall.number.toLocaleString('en')} stated on `, out(e.footfall.source, host(e.footfall.source))] : 'Not stated'),
       fact('Organizer', say(e.organizer.name || 'Not stated')),
+      fact('Score', e.score_reasons.join(', ')),
       e.when_text && fact('Date as published', say(e.when_text)),
       e.more_dates.length > 0 && fact('More dates', e.more_dates.map((x) => shortDay(dayOf(x))).join(', '))),
       h('p.action', null, e.action)),
@@ -1396,20 +1423,22 @@ function drawDock() {
     text.dir = mine.lang === 'ar' ? 'rtl' : 'ltr';
     text.lang = mine.lang;
     own.hidden = !mine.edited;
+    log.hidden = mine.purpose === 'again';
     keepDrafts();
   };
+  const log = h('p.log', null, 'Sent it? ', h('button.link', { type: 'button', title: 'Event, organizer, link, Sent, your name, today and the day to follow up', onclick: ready((ev) => copy(sheetRow(e), ev.currentTarget, 'Row copied. In the Outreach tab, choose the first empty Event cell and press Ctrl+Shift+V.')) }, 'Copy its row for the Outreach sheet'));
   const form = h('form.pitch', { onsubmit: (ev) => ev.preventDefault(), oninput: (ev) => ev.target !== text && write() },
     h('p.to', null, h('span', null, 'To'), to.length ? contactLink(to[0]) : 'No contact stated. Use the search links in the event.'),
     from,
-    h('div.pair', null, pick('purpose', 'Purpose', { event: 'Booth', pr: 'PR collab' }), pick('lang', 'Language', { en: 'English', ar: 'العربية' })),
-    pick('tone', 'Tone', { friendly: 'Friendly', formal: 'Formal', short: 'Short' }),
+    h('div.pair.uneven', null, pick('lang', 'Language', { en: 'English', ar: 'العربية' }), pick('tone', 'Tone', { friendly: 'Friendly', formal: 'Formal', short: 'Short' })),
+    pick('purpose', 'Purpose', { event: 'Booth', pr: 'PR collab', again: 'Follow-up' }),
     text, own,
     h('div.acts', null,
       h('button.btn.main', { type: 'button', onclick: ready((ev) => copy(text.value, ev.currentTarget)) }, 'Copy pitch'),
       email && h('button.btn', { type: 'button', onclick: ready(() => { location.href = `mailto:${email}?subject=${encodeURIComponent(e.title)}&body=${encodeURIComponent(text.value)}`; }), title: 'Opens your mail app with the pitch filled in' }, 'Email'),
       chat && h('button.btn', { type: 'button', onclick: ready(() => open(`${chat.value}?text=${encodeURIComponent(text.value)}`, '_blank', 'noopener')), title: 'Opens WhatsApp with the pitch filled in' }, 'WhatsApp'),
       e.from !== null && !hasEnded(e) && h('button.btn', { type: 'button', title: 'Copies the pitch and opens Google Calendar with the contacts filled in', onclick: ready((ev) => { copy(text.value, ev.currentTarget); open(googleCalendar(e), '_blank', 'noopener'); }) }, 'Calendar')),
-    h('p.meta', null, 'Nothing is sent from here. Your details and drafts stay in this browser.'));
+    log, h('p.meta', null, 'Nothing is sent from here. Your details and drafts stay in this browser.'));
   const fold = (small) => { folded = small; keepDrafts(); d.classList.toggle('small', small); size.replaceChildren(icon(small ? 'up' : 'min')); size.setAttribute('aria-label', small ? 'Open the pitch' : 'Minimize the pitch'); size.title = size.getAttribute('aria-label'); };
   const size = h('button.btn', { type: 'button', onclick: () => fold(!folded) });
   const [by] = deadline(e);
@@ -1421,10 +1450,41 @@ function drawDock() {
   if (!folded) (store.get('pitch.name') ? text : form.elements.name).focus({ preventScroll: true });
 }
 
+// The first seven columns of the team's Outreach tab. Its other columns fill themselves in.
+const CHECK_BACK = 4; // days of silence before a follow-up
+const sheetRow = (e) => [e.title, e.organizer.name, e.event_url, 'Sent', store.get('pitch.name'), isoDay(today), isoDay(today + CHECK_BACK)]
+  .map((v) => noFormula(String(v ?? '').replace(/\s+/g, ' ').trim())).join('\t');
+
+// What a booth means at each type of event: what we ask for, then the question in the friendly, formal and short tone.
+const kindOf = (e) => (isTalk(e) ? 'talks' : e.category === 'Career fair' || /\b(fair|expo)\b|edu ?gate|معرض/i.test(e.title) ? 'fair' : e.category === 'Hackathon or youth summit' ? 'youth' : 'any');
+const ASKS = {
+  en: {
+    any: ['run a small booth and talk to students about volunteering and internships abroad', 'Are there still places for exhibitors or community partners, and what are the terms and cost?', 'Could you kindly let us know whether places for exhibitors or community partners are still available, and on what terms and at what cost?', 'Is there still a place for a small student booth? One table, two or three people. What are the terms and cost?'],
+    talks: ['have a small table in the break area and talk to your audience between sessions about volunteering and internships abroad', 'Are you still taking community partners, and what are the terms and cost?', 'Could you kindly let us know whether you are still accepting community partners, and on what terms and at what cost?', 'Is there still a place for a small table in the break area? Two or three people. What are the terms and cost?'],
+    fair: ['have a stand among your exhibitors and show visitors how they can volunteer or intern abroad', 'Which stands are still free, what do they cost, and is there a rate for youth organizations?', 'Could you kindly let us know which stands are still available, their cost, and whether there is a rate for youth organizations?', 'Which exhibitor stands are still free, what do they cost, and is there a rate for youth organizations?'],
+    youth: ['have a small table during registration and breaks and tell participants about volunteering and internships abroad', 'Are you still taking community partners, and what are the terms and cost? If the program has room, we can also give participants a five-minute talk.', 'Could you kindly let us know whether you are still accepting community partners, and on what terms and at what cost? If the program allows, we could also give participants a five-minute talk.', 'Is there still a place for a small table during registration and breaks? Two or three people. What are the terms and cost?'],
+  },
+  ar: {
+    any: ['المشاركة بركن صغير نتحدث فيه مع الطلاب عن فرص التطوع والتدريب في الخارج', 'هل ما زالت هناك أماكن متاحة للعارضين أو الشركاء؟ وما الشروط والتكلفة؟', 'نرجو إفادتنا بمدى توافر أماكن للعارضين أو الشركاء، وبالشروط والتكلفة.', 'هل يوجد مكان لركن صغير؟ نحتاج إلى طاولة ومكان لشخصين أو ثلاثة. وما الشروط والتكلفة؟'],
+    talks: ['المشاركة بطاولة صغيرة في منطقة الاستراحة، نتحدث فيها مع الحضور بين الفقرات عن فرص التطوع والتدريب في الخارج', 'هل ما زال باب الشراكة المجتمعية مفتوحًا؟ وما الشروط والتكلفة؟', 'نرجو إفادتنا بإمكانية الانضمام إلى شركاء الفعالية، وبالشروط والتكلفة.', 'هل يوجد مكان لطاولة صغيرة في منطقة الاستراحة؟ نحن شخصان أو ثلاثة. وما الشروط والتكلفة؟'],
+    fair: ['المشاركة بجناح بين العارضين، نعرّف فيه الزوار بفرص التطوع والتدريب في الخارج', 'ما الأجنحة المتاحة الآن، وما تكلفتها؟ وهل هناك سعر خاص للمنظمات الشبابية؟', 'نرجو إفادتنا بالأجنحة المتاحة وتكلفتها، وبما إذا كان هناك سعر خاص للمنظمات الشبابية.', 'ما الأجنحة المتاحة للعارضين، وما تكلفتها؟ وهل هناك سعر خاص للمنظمات الشبابية؟'],
+    youth: ['المشاركة بطاولة صغيرة وقت التسجيل والاستراحات، نعرّف فيها المشاركين بفرص التطوع والتدريب في الخارج', 'هل ما زال باب الشراكة المجتمعية مفتوحًا؟ وما الشروط والتكلفة؟ ويمكننا أيضًا تقديم كلمة من خمس دقائق للمشاركين إن سمح البرنامج.', 'نرجو إفادتنا بإمكانية الانضمام إلى شركاء الفعالية، وبالشروط والتكلفة. ويمكننا كذلك تقديم كلمة من خمس دقائق للمشاركين إن سمح البرنامج.', 'هل يوجد مكان لطاولة صغيرة وقت التسجيل والاستراحات؟ نحن شخصان أو ثلاثة. وما الشروط والتكلفة؟'],
+  },
+};
+// A second message, for an organizer who has not answered the first.
+const AGAIN = {
+  en: { friendly: "I wrote to you a few days ago about AIESEC taking part, and I wanted to check that it reached you.\n\nIs there still a place for us? If someone else handles this, could you point me to them?\n\nThank you,",
+    formal: 'I wrote to you recently about AIESEC taking part in the event, and I would like to make sure that my message reached you.\n\nCould you kindly let us know whether this is still possible, or refer me to the person responsible for partnerships?\n\nKind regards,',
+    short: 'Did my last message reach you? Is there still a place for AIESEC?\n\nThank you,' },
+  ar: { friendly: 'أرسلنا إليكم رسالة قبل أيام عن مشاركة أيسك في الفعالية، ونود التأكد من وصولها.\n\nهل ما زالت المشاركة ممكنة؟ وإن كان هناك مسؤول آخر عن الشراكات، فهل يمكن إرشادنا إليه؟\n\nشكرًا لكم،',
+    formal: 'سبق أن راسلناكم بشأن مشاركة أيسك في الفعالية، ونود التأكد من وصول رسالتنا.\n\nنرجو إفادتنا بإمكانية المشاركة، أو باسم المسؤول عن الشراكات.\n\nوتفضلوا بقبول فائق الاحترام،',
+    short: 'هل وصلتكم رسالتنا السابقة عن مشاركة أيسك؟ وهل ما زال هناك مكان؟\n\nشكرًا لكم،' },
+};
+
 function pitch(e, f) {
   const name = f.name.trim() || (f.lang === 'ar' ? '[اسمك]' : '[your name]');
   const sign = [name, f.email, f.phone].map((s) => s.trim()).filter(Boolean).join('\n');
-  const to = e.organizer.name, pr = f.purpose === 'pr';
+  const to = e.organizer.name, pr = f.purpose === 'pr', again = f.purpose === 'again' && AGAIN[f.lang][f.tone], [ask, friendly, formal, short] = ASKS[f.lang][kindOf(e)];
   const day = (locale) => (e.from === null ? e.when_text || ''
     : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(e.from * 864e5));
   // Event names sit on their own line in Arabic, so Latin titles cannot reorder the sentence.
@@ -1433,28 +1493,28 @@ function pitch(e, f) {
     const text = {
       friendly: [`السلام عليكم،\n\nأنا ${name} من منظمة أيسك في مصر، وهي منظمة يديرها الشباب. أكتب إليكم بخصوص:`,
         pr ? 'نود التعاون معكم إعلاميًا: ننشر عن الفعالية بين الطلاب المتابعين لنا، وتذكرون أيسك ضمن الجهات المتعاونة. ويمكننا الاتفاق على شكل المحتوى ومواعيد النشر بما يناسبكم.\n\nهل يمكن تحديد مكالمة قصيرة هذا الأسبوع، أو إرشادي إلى المسؤول عن الشراكات؟\n\nشكرًا لكم،'
-          : 'نود المشاركة بركن صغير نتحدث فيه مع الطلاب عن فرص التطوع والتدريب في الخارج. نحتاج إلى طاولة ومكان لشخصين أو ثلاثة.\n\nهل ما زالت هناك أماكن متاحة للعارضين أو الشركاء؟ وما الشروط والتكلفة؟\n\nشكرًا لكم،'],
+          : `نود ${ask}. نحتاج إلى طاولة ومكان لشخصين أو ثلاثة.\n\n${friendly}\n\nشكرًا لكم،`],
       formal: [`السادة الكرام،\nتحية طيبة وبعد،\n\nأتواصل معكم باسم منظمة أيسك في مصر، وهي منظمة يديرها الشباب، بخصوص:`,
         pr ? 'نقترح تعاونًا إعلاميًا ننشر بموجبه عن الفعالية بين الطلاب المتابعين لنا، مقابل ذكر أيسك ضمن الجهات المتعاونة، على أن يُتفق على المحتوى ومواعيد النشر بما يناسبكم.\n\nنرجو التكرم بتحديد موعد لمكالمة قصيرة، أو إفادتنا باسم المسؤول عن الشراكات.\n\nوتفضلوا بقبول فائق الاحترام،'
-          : 'نرغب في المشاركة بركن صغير للتحدث مع الطلاب عن فرص التطوع والتدريب في الخارج، ونحتاج إلى طاولة ومكان لشخصين أو ثلاثة.\n\nنرجو إفادتنا بمدى توافر أماكن للعارضين أو الشركاء، وبالشروط والتكلفة.\n\nوتفضلوا بقبول فائق الاحترام،'],
+          : `نرغب في ${ask}. ونحتاج إلى طاولة ومكان لشخصين أو ثلاثة.\n\n${formal}\n\nوتفضلوا بقبول فائق الاحترام،`],
       short: [`السلام عليكم، معكم ${name} من منظمة أيسك في مصر بخصوص:`,
-        pr ? 'هل يناسبكم تعاون إعلامي؟ ننشر عن الفعالية بين طلابنا، وتذكرون أيسك ضمن الجهات المتعاونة.\n\nشكرًا لكم،' : 'هل يوجد مكان لركن صغير؟ نحتاج إلى طاولة ومكان لشخصين أو ثلاثة. وما الشروط والتكلفة؟\n\nشكرًا لكم،'],
+        pr ? 'هل يناسبكم تعاون إعلامي؟ ننشر عن الفعالية بين طلابنا، وتذكرون أيسك ضمن الجهات المتعاونة.\n\nشكرًا لكم،' : `${short}\n\nشكرًا لكم،`],
     }[f.tone];
-    return `${text[0]}\n\n${about}\n\n${text[1]}\n${sign}`;
+    return `${text[0]}\n\n${about}\n\n${again || text[1]}\n${sign}`;
   }
   const about = `${e.title}${day('en-GB') ? ` (${day('en-GB')}${e.city ? ', ' + e.city : ''})` : ''}`;
   const team = to ? ` ${to} team` : '';
   const text = {
     friendly: [`Hello${team},\n\nI'm ${name} from AIESEC in Egypt, a youth-run organization. I'm writing about ${about}.`,
       pr ? "We'd like to work with you on PR: we share the event with the students who follow us, and you list AIESEC among your community partners. We can agree on the content and posting dates that suit you.\n\nCould we have a short call this week, or could you point me to the person who handles partnerships?\n\nThank you,"
-        : "We'd like to run a small booth and talk to students about volunteering and internships abroad. We need one table and space for two or three people.\n\nAre there still places for exhibitors or community partners, and what are the terms and cost?\n\nThank you,"],
+        : `We'd like to ${ask}. We need one table and space for two or three people.\n\n${friendly}\n\nThank you,`],
     formal: [`Dear${team || ' organizers'},\n\nMy name is ${name}, and I am writing on behalf of AIESEC in Egypt, a youth-run organization, regarding ${about}.`,
       pr ? 'We would like to propose a PR collaboration. We would share the event with the students who follow us, and you would list AIESEC among your community partners. The content and posting dates can be agreed to suit you.\n\nWould a short call be possible, or could you kindly refer me to the person responsible for partnerships?\n\nKind regards,'
-        : 'We would like to take part with a small booth, where we would speak with students about volunteering and internships abroad. We would need one table and space for two or three people.\n\nCould you kindly let us know whether places for exhibitors or community partners are still available, and on what terms and at what cost?\n\nKind regards,'],
+        : `We would like to ${ask}. We would need one table and space for two or three people.\n\n${formal}\n\nKind regards,`],
     short: [`Hello${team},\n\n${name} from AIESEC in Egypt here, about ${about}.`,
-      pr ? 'Would you be open to a PR swap? We share the event with our students, and you list AIESEC as a community partner.\n\nThank you,' : 'Is there still a place for a small student booth? One table, two or three people. What are the terms and cost?\n\nThank you,'],
+      pr ? 'Would you be open to a PR swap? We share the event with our students, and you list AIESEC as a community partner.\n\nThank you,' : `${short}\n\nThank you,`],
   }[f.tone];
-  return `${text[0]}\n\n${text[1]}\n${sign}`;
+  return `${text[0]}\n\n${again || text[1]}\n${sign}`;
 }
 
 /* ---------- calendar links ---------- */
